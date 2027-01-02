@@ -14,6 +14,7 @@ import math
 
 import numpy as np
 
+from .utils import CLOCK_WRAP
 from .field_engine import AnalyticField
 
 
@@ -115,7 +116,7 @@ class PrismTide(AnalyticField):
         # Bass deepens the swell and slows it; mids open the dispersion.
         self._swell += (min(bass, 1.5)/1.5-self._swell)*follow
         self._split += (.08+min(mid, 1.5)*.30-self._split)*follow
-        self._time += dt*(1.-self._swell*.3)
+        self._time = (self._time + dt*(1.-self._swell*.3)) % CLOCK_WRAP
         self._drift = (self._drift+dt*.06*motion_scale) % (math.tau*20.)
         self._hue = (self._hue+dt*.012) % 1.
         return dict(u_time=self._time, u_drift=self._drift, u_hue=self._hue,

@@ -20,6 +20,8 @@ from .utils import hsl
 
 _MAX_LANTERNS = 42
 _MAX_SPARKS = 160
+_GLOW_CACHE_PIXELS = 6_000_000   # about 24 MB of tinted glow sprites
+_GLOW_DETAIL = 96                 # largest radius a glow is computed at
 _HORIZON = 0.64          # horizon height as a fraction of the frame
 
 
@@ -30,6 +32,7 @@ class Lanterns(Effect):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.time = 0.0
+        self._sway_phase = 0.0
         self._lanterns = []     # dict(x, y, depth, hue, phase, flicker)
         self._sparks = []       # [x, y, vx, vy, life, hue]
         self._beat_prev = 0.0
@@ -37,6 +40,9 @@ class Lanterns(Effect):
         self._sky_size = None
         self._sky = None
         self._glow_cache = {}
+        self._falloff_cache = {}   # radius -> white falloff sprite
+        self._glow_pixels = 0       # pixels held by the tinted sprites
+        self._glow_budget = 0       # cache allowance, grows with the frame
         rng = self.rng
         self._stars = rng.random((90, 3))
         for _ in range(14):     # start with a sky already in motion
@@ -75,21 +81,50 @@ class Lanterns(Effect):
         return self._sky
 
     def _glow(self, radius, colour):
-        """Soft additive glow sprite, cached per size and colour bucket."""
-        radius = max(2, int(radius))
+        """Soft additive glow sprite, cached per size and colour bucket.
+
+        Size and colour change a little every frame, so both are rounded to
+        buckets (6 % in size, steps of 6 in colour); exact keys missed the
+        cache on nearly every call and rebuilt a sprite per lantern per frame.
+        """
+        radius = max(2.0, float(radius))
+        radius = max(2, int(round(1.06 ** round(math.log(radius) / math.log(1.06)))))
+        colour = tuple(min(255, (int(c) + 3) // 6 * 6) for c in colour)
         key = (radius, colour)
         sprite = self._glow_cache.get(key)
         if sprite is None:
-            if len(self._glow_cache) > 160:
-                self._glow_cache.clear()
             size = radius * 2 + 1
-            yy, xx = np.mgrid[0:size, 0:size] - radius
-            fall = np.clip(1.0 - np.sqrt(xx * xx + yy * yy) / radius, 0.0, 1.0) ** 2.2
-            rgb = (fall[..., None] * np.array(colour, dtype=float)).astype(np.uint8)
-            sprite = pygame.Surface((size, size))
-            pygame.surfarray.blit_array(sprite, rgb.transpose(1, 0, 2))
+            # Bound the cache by memory, not by count: sprites on a 4K screen
+            # are hundreds of pixels wide.
+            if self._glow_pixels + size * size > max(_GLOW_CACHE_PIXELS, self._glow_budget):
+                self._glow_cache.clear()
+                self._glow_pixels = 0
+            # A large glow is smooth enough to be tinted small and enlarged,
+            # which is several times cheaper than tinting it at full size.
+            base = min(radius, _GLOW_DETAIL)
+            falloff = self._falloff_cache.get(base)
+            if falloff is None:
+                side = base * 2 + 1
+                yy, xx = np.mgrid[0:side, 0:side] - base
+                fall = np.clip(1.0 - np.sqrt(xx * xx + yy * yy) / base, 0.0, 1.0) ** 2.2
+                grey = np.rint(fall * 255.0).astype(np.uint8)
+                falloff = pygame.Surface((side, side))
+                pygame.surfarray.blit_array(falloff, np.repeat(grey[..., None], 3, axis=2))
+                self._falloff_cache[base] = falloff     # at most one per bucket up to the cap
+            sprite = falloff.copy()
+            sprite.fill(colour, special_flags=pygame.BLEND_RGB_MULT)
+            if base != radius:
+                sprite = pygame.transform.smoothscale(sprite, (size, size))
             self._glow_cache[key] = sprite
+            self._glow_pixels += size * size
         return sprite
+
+    def release(self):
+        self._glow_cache = {}
+        self._falloff_cache = {}
+        self._glow_pixels = 0
+        self._sky = self._sky_size = None
+        super().release()
 
     # ------------------------------------------------------------------
 
@@ -114,14 +149,19 @@ class Lanterns(Effect):
             self._release()
 
         wind = (0.010 + 0.10 * mid) * math.sin(self.time * 0.11)
+        # The sway speeds up with the mids. Its phase is accumulated: taken as
+        # time x rate, the smallest change of the mids shifted the phase by
+        # more the longer the effect ran, until the sway was only jitter.
+        self._sway_phase = (self._sway_phase + (0.7 + 0.8 * mid) * seconds) % math.tau
         for lantern in self._lanterns:
             d = lantern["depth"]
             lantern["y"] += (0.020 + 0.040 * d) * seconds * motion_scale
-            sway = (0.004 + 0.060 * mid) * math.sin(self.time * (0.7 + 0.8 * mid) + lantern["phase"])
+            sway = (0.004 + 0.060 * mid) * math.sin(self._sway_phase + lantern["phase"])
             lantern["x"] += (wind * d + sway) * seconds * motion_scale
             lantern["flicker"] += (5.0 + 6.0 * bass) * seconds
         self._lanterns = [l for l in self._lanterns if l["y"] < 1.15 and -0.1 < l["x"] < 1.1]
 
+        self._glow_budget = int(1.5 * W * H)
         surf.blit(self._background(W, H), (0, 0))
         horizon = H * _HORIZON
         unit = min(W, H)

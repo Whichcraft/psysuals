@@ -1,14 +1,14 @@
 from .yantra      import Yantra
 from .cube        import Cube
+from .cube2       import Cube2
 from .plasma_gl   import PlasmaGL as Plasma
 from .tunnel      import Tunnel
 from .lissajous   import Lissajous
+from .lissajous2  import Lissajous2
 from .corridor    import Corridor
-from .nova        import Nova
 from .bubbles     import Bubbles
 from .triflux     import Attractor
 from .branches    import Branches
-from .branchesweave import BranchesWeave
 from .butterflies        import Butterflies
 from .flowfield          import FlowField
 from .fireworks        import Fireworks
@@ -22,7 +22,6 @@ from .persistence import Persistence
 from .synapse     import Synapse
 from .heartbeat   import Heartbeat
 from .hyperbolic import Hyperbolic
-from .liquidlight import LiquidLight
 from .cymatica import Cymatica
 from .phason import Phason
 from .tesseract import Tesseract
@@ -44,17 +43,17 @@ from .waterfall   import GlowSquares
 MODES = [
     ("Yantra",      Yantra),      # 1
     ("Cube",        Cube),        # 2
-    ("TriFlux",     Attractor),   # 3
-    ("Lissajous",   Lissajous),   # 4
-    ("Tunnel",      Tunnel),      # 5
-    ("Corridor",    Corridor),    # 6
-    ("Nova",        Nova),        # 7
-    ("NovaWeave",   NovaWeave),   # 8
-    ("SpiralWeave", SpiralWeave), # 9
+    ("Cube2",       Cube2),       # 3
+    ("TriFlux",     Attractor),   # 4
+    ("Lissajous",   Lissajous),   # 5
+    ("Lissajous2",  Lissajous2),  # 6
+    ("Tunnel",      Tunnel),      # 7
+    ("Corridor",    Corridor),    # 8
+    ("NovaWeave",   NovaWeave),   # 9
+    ("SpiralWeave", SpiralWeave), # ←/→ only
     ("Bubbles",     Bubbles),     # ←/→ only
     ("Plasma",      Plasma),      # ←/→ only
     ("Branches",    Branches),    # ←/→ only
-    ("BranchesWeave", BranchesWeave), # ←/→ only
     ("Butterflies", Butterflies), # ←/→ only
     ("FlowField",   FlowField),   # ←/→ only
     ("Fireworks",   Fireworks),   # ←/→ only
@@ -68,7 +67,6 @@ MODES = [
     ("Synapse",     Synapse),     # ←/→ only
     ("Heartbeat",   Heartbeat),   # ←/→ only
     ("Hyperbolic",   Hyperbolic),     # ←/→ only
-    ("LiquidLight",  LiquidLight),    # ←/→ only
     ("Cymatica",     Cymatica),       # ←/→ only
     ("Phason",       Phason),         # ←/→ only
     ("Tesseract",    Tesseract),      # ←/→ only
@@ -100,9 +98,10 @@ _NAMELESS_ORDER = [
     "ChromaWeave", "Spectrum", "Waterfall",
 ]
 # Effects that were removed; saved selections of them fall back to mode 0.
-_REMOVED = frozenset({"Mycelium"})
+_REMOVED = frozenset({"Mycelium", "LiquidLight"})
 # Effects that were replaced; saved selections move to the replacement.
-_REPLACED = {"Spiral": "SpiralWeave"}
+_REPLACED = {"Spiral": "SpiralWeave", "Nova": "NovaWeave", "BranchesWeave": "Branches",
+             "Butterflies2": "Butterflies"}
 
 
 def resolve_mode(index, name=None):

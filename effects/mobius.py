@@ -99,6 +99,16 @@ class Mobius(Effect):
         extent = np.max(np.abs(offsets), axis=(0, 1))
         fit = min(1.0, (W * 0.5 - max(4, W * 0.04)) / max(1, extent[0]),
                   (H * 0.5 - max(4, H * 0.04)) / max(1, extent[1]))
+        # A frame smaller than the margins would give a negative fit and turn
+        # the strip inside out; keep it positive.
+        fit = max(0.05, fit)
+        # The fit eases back slowly after a loud passage, but a resized frame
+        # starts from its own fit: carried over from a small or narrow frame
+        # it kept the strip tiny (or, from a negative fit, invisible) for many
+        # seconds.
+        if getattr(self, "_fit_size", None) != (W, H):
+            self._fit_size = (W, H)
+            self._fit = fit
         self._fit = min(getattr(self, "_fit", fit) + 0.001 * step, fit)
         self._projected = center + offsets * self._fit
 

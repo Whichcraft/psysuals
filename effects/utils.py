@@ -1,4 +1,5 @@
 import colorsys
+import math
 import numpy as np
 
 
@@ -68,3 +69,11 @@ def padded(fft, length):
     out = np.zeros(length, dtype=np.float32)
     out[:len(fft)] = fft
     return out
+
+
+# Shader clocks are sent to the GPU as 32-bit floats, whose resolution falls
+# as the value grows: after a day of uptime a clock counted in seconds only
+# moves in steps of several milliseconds, which shows as stutter. Every
+# effect multiplies its clock by whole hundredths before taking a sine or
+# cosine, so wrapping at 100 turns is seamless and keeps the value small.
+CLOCK_WRAP = math.tau * 100.0

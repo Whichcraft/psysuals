@@ -11,11 +11,16 @@ the rim.
   Beat   → a bloom of light travels from the heart out through the rings
   Mids   → vein movement and turning speed
   Treble → sparkle along the petal outlines and a brighter jewel
+
+The whole flower stays inside the frame with a small margin: the view is
+zoomed so that the fully opened outer petals end at FIT_RADIUS of the shorter
+screen side.
 """
 import math
 
 import numpy as np
 
+from .utils import CLOCK_WRAP
 from .field_engine import AnalyticField, BeatRing, add_hue, smoothstep, tonemap
 
 
@@ -24,14 +29,14 @@ _FRAGMENT_SHADER = """
 out vec4 fragColor;
 uniform vec2 u_resolution;
 uniform float u_time, u_vein, u_hue, u_turn, u_open, u_high, u_pulse, u_accent,
-              u_ring, u_ring_amp;
+              u_ring, u_ring_amp, u_zoom;
 
 vec3 weaveColour(float hue) {
     return 0.5 + 0.5*cos(6.2831853*(hue + vec3(0.0,0.3333,0.6667)));
 }
 void main() {
     vec2 p = vec2(2.0*gl_FragCoord.x-u_resolution.x,
-                  2.0*gl_FragCoord.y-u_resolution.y)/u_resolution.y;
+                  2.0*gl_FragCoord.y-u_resolution.y)/u_resolution.y*u_zoom;
     float radius=max(length(p),0.0001);
     float angle=atan(p.y,p.x+0.000001);
     vec3 colour=vec3(0.010,0.004,0.022);
@@ -78,6 +83,7 @@ void main() {
 def _lotus_rgb(x, y, uniforms):
     """Same analytic field as GLSL, evaluated on one bounded CPU row tile."""
     time, vein_time, turn = uniforms['u_time'], uniforms['u_vein'], uniforms['u_turn']
+    x, y = x*uniforms['u_zoom'], y*uniforms['u_zoom']
     radius = np.maximum(np.hypot(x, y), .0001)
     angle = np.arctan2(y, x+.000001)
     colour = np.empty(radius.shape+(3,), dtype=np.float32)
@@ -121,6 +127,20 @@ class LotusBloom(AnalyticField):
     # The turn is used with factors 1, -0.6 and 4 on 8/16 petals; after five
     # full turns every one of them is back at a whole petal.
     TURN_WRAP = math.tau * 5.
+    # The flower never opens further than this, and the tips of the outer
+    # petals then reach FIT_RADIUS of the shorter half-side of the screen.
+    OPEN_MAX = 1.2
+    FIT_RADIUS = .90
+
+    @classmethod
+    def petal_reach(cls, opening):
+        """Radius of the outer petal tips in field units for an opening."""
+        return .07+3*.19+(.30+3*.035)*(.80+opening*.32)
+
+    def _zoom(self):
+        """Field units per half screen height that keep the flower in frame."""
+        width, height = max(1, self.frame.width), max(1, self.frame.height)
+        return self.petal_reach(self.OPEN_MAX)/self.FIT_RADIUS*max(1., height/width)
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -138,14 +158,15 @@ class LotusBloom(AnalyticField):
         motion_scale, accent = self._profile_response()
         bass, mid = float(min(motion[0], 1.5)), float(min(motion[1], 1.5))
         pulse = float(light[0])
-        self._time += dt
+        self._time = (self._time + dt) % CLOCK_WRAP
         self._vein = (self._vein+dt*(.55+mid*.7)) % (math.tau*5.)
         self._turn = (self._turn+dt*.045*motion_scale*(1.+mid*.6)) % self.TURN_WRAP
         self._hue = (self._hue+dt*.008) % 1.
         # The flower breathes slowly by itself and opens with the bass.
         rest = .35+.20*math.sin(self._time*.23)+bass*.55
-        self._open += (min(1.5, rest)-self._open)*(1.-.95**step)
+        self._open += (min(self.OPEN_MAX, rest)-self._open)*(1.-.95**step)
         ring, ring_amp = self._ring.update(pulse, dt)
         return dict(u_time=self._time, u_vein=self._vein, u_hue=self._hue,
                     u_turn=self._turn, u_open=self._open, u_high=float(light[2]),
-                    u_pulse=pulse, u_accent=accent, u_ring=ring, u_ring_amp=ring_amp)
+                    u_pulse=pulse, u_accent=accent, u_ring=ring, u_ring_amp=ring_amp,
+                    u_zoom=self._zoom())

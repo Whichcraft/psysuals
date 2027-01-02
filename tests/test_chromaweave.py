@@ -26,7 +26,7 @@ class ChromaWeaveTests(unittest.TestCase):
 
     def test_registry_keeps_existing_visual_indices_and_diagnostics_last(self):
         names = [name for name, _ in MODES]
-        self.assertEqual(names[30:], ['Ferrofluid', 'ChromaWeave', 'Horizon', 'Caustics', 'Lanterns',
+        self.assertEqual(names[29:], ['Ferrofluid', 'ChromaWeave', 'Horizon', 'Caustics', 'Lanterns',
                                       'MandalaLoom', 'PrismTide', 'HexLoom', 'MoireWeave', 'LotusBloom',
                                       'Spectrum', 'Waterfall'])
         self.assertEqual(len(names), len(set(names)))

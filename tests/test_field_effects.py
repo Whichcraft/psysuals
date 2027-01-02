@@ -16,11 +16,11 @@ from effects.novaweave import NovaWeave, _nova_rgb
 from effects.hexloom import HexLoom, _hex_rgb
 from effects.moireweave import MoireWeave, _moire_rgb
 from effects.lotusbloom import LotusBloom, _lotus_rgb
-from effects.branchesweave import BranchesWeave, _branches_rgb
+from effects.aurora import Aurora, _aurora_rgb
 
 FIELDS = ((MandalaLoom, _loom_rgb), (PrismTide, _tide_rgb), (SpiralWeave, _spiral_rgb),
           (NovaWeave, _nova_rgb), (HexLoom, _hex_rgb), (MoireWeave, _moire_rgb),
-          (LotusBloom, _lotus_rgb), (BranchesWeave, _branches_rgb))
+          (LotusBloom, _lotus_rgb), (Aurora, _aurora_rgb))
 
 
 class FieldEffectTests(unittest.TestCase):
@@ -172,25 +172,44 @@ class FieldEffectTests(unittest.TestCase):
                     q = effect._advance(0.); b = loud._advance(1.2)
                 self.assertGreater(sign*(b[name]-q[name]), .05)
 
-    def test_branches_weave_breathes_with_bass_opens_with_mids_and_pulses_on_beats(self):
-        quiet, frame = self.make(BranchesWeave)
-        bass, _ = self.make(BranchesWeave)
-        mids, _ = self.make(BranchesWeave, mid=1.)
-        for _ in range(120):
-            q = quiet._advance(0.); b = bass._advance(1.2); m = mids._advance(0.)
-        self.assertGreater(b['u_trunk'], q['u_trunk'] + .03)
-        self.assertLessEqual(b['u_trunk'], BranchesWeave.TRUNK_MAX)
-        # Wider forks: the fork rotation turns further.
-        self.assertGreater(math.atan2(m['u_rot'][1], m['u_rot'][0]),
-                           math.atan2(q['u_rot'][1], q['u_rot'][0]) + .05)
-        quiet.set_frame_context(replace(frame, beat=1.2))
-        u = quiet._advance(1.2)
-        self.assertGreater(u['u_ring_amp'], .1)
-        self.assertLess(u['u_ring'], .1)
-        for _ in range(300):
-            u = quiet._advance(0.)
-        self.assertLess(u['u_ring_amp'], .01)
-        self.assertGreaterEqual(u['u_ring'], BranchesWeave.RING_END)
+    def test_lotus_bloom_stays_inside_the_frame_with_a_margin(self):
+        for size in ((160, 120), (120, 160), (200, 100)):
+            with self.subTest(size=size):
+                effect, frame = self.make(LotusBloom, *size, beat=6., mid=6., treble=6.)
+                peak = np.zeros((size[1], size[0]))
+                for tick in range(200):
+                    effect.set_frame_context(replace(frame, tick=tick))
+                    u = effect._advance(6. if tick % 20 < 10 else 0.)
+                    if tick % 10 == 0:
+                        peak = np.maximum(peak, self.render_cpu(effect, replace(frame, tick=tick)).max(axis=2))
+                self.assertLessEqual(u['u_open'], LotusBloom.OPEN_MAX)
+                # Fully open, the petal tips end at FIT_RADIUS of the shorter side.
+                reach = LotusBloom.petal_reach(LotusBloom.OPEN_MAX)/u['u_zoom']
+                self.assertAlmostEqual(reach*max(1., size[1]/size[0]), LotusBloom.FIT_RADIUS)
+                # A border of 3 % of the shorter side never shows a petal.
+                pad = max(2, round(min(size)*.03))
+                border = np.ones_like(peak, dtype=bool)
+                border[pad:-pad, pad:-pad] = False
+                self.assertGreater(peak[~border].max(), 150.)
+                self.assertLess(peak[border].max(), 40.)
+
+    def test_nova_weave_centre_dot_follows_the_sound(self):
+        quiet, frame = self.make(NovaWeave)
+        loud, _ = self.make(NovaWeave, mid=.8, treble=.8)
+        for _ in range(60):
+            q = quiet._advance(0.); u = loud._advance(1.2)
+        self.assertLess(q['u_core'], .01)
+        self.assertGreater(u['u_core'], .6)
+        self.assertLessEqual(u['u_core'], 1.5)
+        x, y = np.meshgrid(np.linspace(-.2, .2, 81), np.linspace(-.2, .2, 81))
+        calm = _nova_rgb(x, y, q).astype(float).sum(axis=2)
+        lit = _nova_rgb(x, y, dict(q, u_core=u['u_core'])).astype(float).sum(axis=2)
+        # A dot is there in silence; with sound it is brighter and larger.
+        self.assertGreater(calm[40, 40], 300.)
+        self.assertGreater(lit[40, 40], calm[40, 40])
+        self.assertGreater((lit > 380.).sum(), (calm > 380.).sum() * 1.5)
+        # It stays small: little of it is left at .28 of the half-height.
+        self.assertLess(abs(lit[0, 0] - calm[0, 0]), 12.)
 
     def test_wrapped_phases_leave_no_visible_jump(self):
         x, y = np.meshgrid(np.linspace(-1.5, 1.5, 96), np.linspace(-1, 1, 64))
@@ -199,8 +218,7 @@ class FieldEffectTests(unittest.TestCase):
                  (LotusBloom, _lotus_rgb, 'u_vein', math.tau*5.),
                  (MoireWeave, _moire_rgb, 'u_travel', math.tau*2.),
                  (NovaWeave, _nova_rgb, 'u_star', math.tau*50.),
-                 (HexLoom, _hex_rgb, 'u_weave', math.tau),
-                 (BranchesWeave, _branches_rgb, 'u_travel', BranchesWeave.TRAVEL_WRAP))
+                 (HexLoom, _hex_rgb, 'u_weave', math.tau))
         for cls, field, name, period in cases:
             with self.subTest(cls.__name__, uniform=name):
                 effect, _ = self.make(cls)

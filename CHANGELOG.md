@@ -21,6 +21,198 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [3.30.0] — 2027-01-02
+
+### Added
+
+- 2027-01-02: Cube2 (`effects/cube2.py`, key `3`, `--mode 2`, right after
+  Cube): Cube rebuilt for smooth motion, to compare with Cube. It is one
+  rigid body, a cube with a smaller cube fixed inside it, without
+  satellites. The tumble has one eased speed and no beat kicks, a beat
+  swells the size without a spring bounce, the camera is far away so the
+  cube keeps its shape, both cubes leave trailing lines through a slow frame
+  fade, and lines are anti-aliased over a soft glow and drawn far to near.
+  A beat rise above 0.35 may reverse the tumble (probability one half, at
+  most once every four seconds); the speed eases through zero.
+- 2027-01-02: Lissajous2 (`effects/lissajous2.py`, key `6`, `--mode 5`, right
+  after Lissajous): the Lissajous pattern with better lines, to compare with
+  Lissajous. Trail, three copies, head points, motion and audio response
+  are the same. There are no wide glow strokes; the segments of all copies
+  are drawn far to near, each over a wider black stroke, so near lines pass
+  cleanly over far ones; line thickness is the same in every direction and
+  the frame is cleared every frame. It is drawn about 15 % larger and never
+  leaves the screen: the view is scaled back when the knot's outermost
+  possible point would pass 91 % of the way to the nearer edge. Measured
+  here with the full trail: 9 ms per frame at 1080p, against 28 ms for
+  Lissajous.
+- 2027-01-02: Tests for the new and changed behaviour
+  (`tests/test_tuning_cube2_lissajous2_triflux.py`,
+  `tests/test_tuning_butterflies.py` and additions to the
+  Magnetar, Aurora and field-effect tests).
+- 2027-01-02: `tests/test_bug_hunt_effects.py`: regression tests for the
+  bugs found in the effect bug hunt listed under Fixed.
+
+### Changed
+
+- 2027-01-02: Nova Weave takes Nova's place in the registry. It reacts more
+  strongly (ring heights, beat kicks, line pulses and spin about a third
+  stronger) and has a small dot of light at the centre whose size and
+  brightness follow the sound.
+- 2027-01-02: The number keys now select Yantra, Cube, Cube2, TriFlux,
+  Lissajous, Lissajous2, Tunnel, Corridor and Nova Weave. Spiral Weave is no
+  longer on a number key (`--mode 9`, or the arrow keys). Most `--mode`
+  numbers shift by one or two; Spectrum and Waterfall are at `--mode 39`
+  and `40`. Saved settings and presets store names and are not affected.
+- 2027-01-02: Butterflies is reworked; the new implementation replaces the
+  original in `effects/butterflies.py` under the same name, so saved
+  selections keep working. Rounded wings with inner field, edge and spot
+  that foreshorten on a wing beat; full-resolution, anti-aliased drawing
+  instead of a half-size canvas; smooth wandering flight with a surge on
+  every wing beat and a turn back before the screen edge; pair dances
+  guided around a drifting centre with a capped turn rate and a five-second
+  pause before pairing again; butterflies unfold from motes and fold away
+  at the end of their life; colours no longer jump when a pair forms. The
+  tests that read the old internals follow the new ones.
+- 2027-01-02: Aurora is rebuilt on the field engine: four curtains of
+  northern light with folded hems, rising rays and brighter pleats. Bass
+  billows the folds, each curtain follows its own band, a beat sends a surge
+  of light across the sky, treble drives the shimmer. It uses the 1280x720
+  GL budget on large screens and the NumPy fallback without GL.
+- 2027-01-02: Magnetar follows the music more closely. The source swells
+  with the smoothed level (up to 22 %) on top of its beat pulse; the sink's
+  pull runs from 0.55 to 1.65 of the source's push with beat and mids, so in
+  quiet passages part of the stream escapes; a share of the particles (14 to
+  28 %) is free, spirals out of the source and ignores the sink; a beat
+  throws out a burst; there are about a third more particles (at most 46,000
+  instead of 40,000); and the particle hue wanders around the whole colour
+  wheel instead of running from orange to blue only. Motion now follows
+  elapsed time. Measured cost on this machine: 7.0 ms per frame at 1080p
+  (before 5.9 ms).
+- 2027-01-02: The large TriFlux triangles turn independently: each has its
+  own share (0.45 to 1.6) of the common speed and its own direction, and a
+  beat rise above 0.35 may reverse a triangle, which eases through zero and
+  then keeps its direction for at least 45 frames.
+- 2027-01-02: Ferrofluid's spikes no longer stand in straight rows. The
+  lattice is bent by a fixed smooth warp and every spike has its own random
+  place in its cell; shader and CPU path use the same values and the surface
+  normals include the warp.
+- 2027-01-02: Lotus Bloom stays inside the screen with a margin: its opening
+  is capped at 1.2 and the view is zoomed so that the fully opened outer
+  petals end at 90 % of the way to the nearer screen edge, on wide and tall
+  screens.
+- 2027-01-02: Tests that pinned registry positions, the Aurora ribbon
+  thickness and the Magnetar far-field brightness (limit 8 raised to 12 for
+  the extra particles) follow the new behaviour. The Ferrofluid, Nova Weave,
+  Lotus Bloom, Aurora and Magnetar visual baselines are regenerated; the
+  stored Ferrofluid baseline no longer matched the code before this change.
+- 2027-01-02: EFFECTS.md, README.md, ARCHITECTURE.md, NEWEFFECTS.md and
+  TODO.md describe the new registry order (41 effects), the changed and
+  removed effects, the three remaining recipes and the motion-field hand-off
+  from a background to the foreground. The README key table now lists `V`
+  and `Shift+X`.
+
+### Deprecated
+
+### Removed
+
+- 2027-01-02: The original Nova (`effects/nova.py`). Nova Weave replaces it;
+  saved selections of Nova, by name or by old index, resolve to Nova Weave.
+- 2027-01-02: Branches Weave (`effects/branchesweave.py`, added in 3.29.0)
+  and its tests. Saved selections of it resolve to Branches.
+- 2027-01-02: LiquidLight (`effects/liquidlight.py`), its intensity range,
+  its tests and the "Hyperbolic Liquid Cathedral" pairing on `Shift+R`
+  (three pairings remain). Saved selections of LiquidLight, by name or by
+  old index, fall back to the first effect. The motion-field test that used
+  it as the source now uses Ferrofluid.
+- 2027-01-02: The original Butterflies implementation; the rework replaces
+  it under the same name.
+- 2027-01-02: `FINDINGS.md`, the report of the read-only review of
+  2026-10-30. It recorded no findings and held no open tasks, so nothing
+  moved to `TODO.md`.
+
+### Fixed
+
+Found in a bug hunt through all 41 effects on 2027-01-02 (two passes: code
+reading plus a stress run of every effect with loud, silent, empty and short
+input, odd and tiny frame sizes, stalls and long runs).
+
+- 2027-01-02: Mandala Loom grew more restless the longer it ran. The twist
+  was multiplied by the distance the bands had travelled, so after some
+  minutes every small change of the mids turned the whole weave by many
+  radians per frame (measured frame-to-frame change 45 of 255 after ten
+  minutes against 5 at the start). The twist now follows the place on
+  screen. The band phase step is 0.618 instead of the exact golden ratio
+  and the travel clock wraps every 10000 units, which is seamless.
+- 2027-01-02: Fireworks read uninitialised memory when it followed another
+  effect's motion field (Ferrofluid): the vertical part of the field was
+  allocated but never filled. This could crash the trail advection with an
+  index error, which is the cause of the intermittent failure of
+  `test_motion_field_consumers_stay_finite_and_bounded`.
+- 2027-01-02: Persistence erased what was under it. Its last step was an
+  opaque blit, so its trail fade (`TRAIL_ALPHA` 65) never showed and a
+  background layer was wiped. It now blends like Lattice and Slime Mold, and
+  no longer allocates a scaled surface every frame.
+- 2027-01-02: Shader clocks lost precision with uptime. They are sent to the
+  GPU as 32-bit floats, so after about a day a clock counted in seconds
+  moved in steps of several milliseconds, which shows as stutter. The
+  clocks of Nova Weave, Spiral Weave, Chroma Weave, Mandala Loom, Prism
+  Tide, Hex Loom, Moire Weave, Lotus Bloom, Aurora, Plasma, Phason and
+  Ferrofluid now wrap at periods where every term repeats (`CLOCK_WRAP` in
+  `effects/utils.py`), and plain rotation angles wrap at one turn. Ferrofluid
+  spikes have sixteen speed steps instead of a continuous range so that
+  their clock can wrap. Plasma's hue is kept between 0 and 1.
+- 2027-01-02: Flow Field's field clock had the same precision problem on the
+  CPU and reached it within hours, because every beat advances the clock by
+  up to one unit per frame; the field then changed in steps. The clock now
+  wraps at `CLOCK_WRAP`. Fireworks reduces its flow phases to one turn.
+- 2027-01-02: Lanterns rebuilt a glow sprite for nearly every lantern on
+  every frame, because the cache was keyed by exact size and colour (92 %
+  misses). Size and colour are now rounded to buckets, large glows are
+  tinted small and enlarged, and the cache is limited by memory instead of
+  by 160 entries, which at 4K could mean several hundred megabytes.
+  Measured here on a loaded machine: 80 ms to 15 ms per frame at 1080p.
+- 2027-01-02: Lanterns stopped swaying smoothly after a few minutes: the
+  sway phase was time multiplied by a rate that follows the mids, so the
+  phase jumped with every change of the mids. The phase is now accumulated.
+- 2027-01-02: TriFlux sized its tiles from the frame width only. A portrait
+  1080x1920 frame built 1054 tiles (39 ms per frame) and a very narrow one
+  tens of thousands. Tiles are now sized from the longer side; landscape
+  frames are unchanged.
+- 2027-01-02: Mobius carried its fit over from the previous frame size and
+  grew back at only 0.1 % per frame, so after a small or narrow frame the
+  strip stayed tiny for many seconds, and after a frame smaller than its
+  margins it was invisible. A resized frame now starts from its own fit.
+- 2027-01-02: Spectrum's waveform overlay was sized in absolute pixels (120
+  to several hundred), so on a small frame most of it lay outside the
+  picture and on a 4K screen it was small, and very loud treble drew it so
+  wide and bright that the frame turned white. It is now sized relative to
+  the frame height (unchanged at 1080p) and the treble response is bounded.
+  The bars now span the whole width; they left a strip empty at the right
+  edge (30 pixels at 1080p, 39 of 480).
+- 2027-01-02: Lattice divided by zero when created for a frame smaller than
+  its resolution divisor (1 or 2 pixels).
+- 2027-01-02: Phason's CPU fallback drew a different picture from its
+  shader: a smooth field without the contour bands, with another colour
+  rule (mean difference 33 of 255; now 3). It now uses the shader's bands,
+  hue and brightness. The CPU fallbacks of Phason and Plasma were also
+  upside down relative to their shaders; both now match.
+- 2027-01-02: Lattice chose its resolution divisor once, when it was
+  created, and kept it when the frame changed between window and
+  fullscreen. It now chooses per frame. Magnetar's treble shimmer was
+  smoothed per frame instead of per unit of time. Fireworks' `release()`
+  did not release the inherited renderer resources.
+- 2027-01-02: Plasma's offscreen adapter (`draw_frame`) raised an error
+  without a GL context. It now falls back to the CPU field like Phason and
+  Ferrofluid.
+- 2027-01-02: The per-effect tables of offscreen framebuffer handles
+  (`effects/gl_field.py`, Plasma) kept one stale entry for every size the
+  quality governor passed through. They are now limited to eight, like the
+  renderer's own cache.
+
+### Security
+
+---
+
 ## [3.29.0] — 2026-12-30
 
 ### Added

@@ -15,10 +15,10 @@ from effects.novaweave import NovaWeave
 from effects.hexloom import HexLoom
 from effects.moireweave import MoireWeave
 from effects.lotusbloom import LotusBloom
-from effects.branchesweave import BranchesWeave
+from effects.aurora import Aurora
 
 HEAVY = (ChromaWeave, MandalaLoom, SpiralWeave, NovaWeave, HexLoom, LotusBloom, MoireWeave,
-         BranchesWeave)
+         Aurora)
 
 TV = (3840, 2160)
 TV_BUDGET = 1280 * 720

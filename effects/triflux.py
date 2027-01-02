@@ -14,6 +14,8 @@ class Attractor(Effect):
     All triangles are wireframe with rainbow edges.  4-6 tiles are filled
     at any time.  On beats, a tile pops to the FRONT at 4-5× size, pulses
     with bass, then after a fixed lifetime springs back into the grid.
+    Each large tile turns at its own speed and in its own direction, and
+    strong beats reverse some of them.
     Active tiles are drawn last (always on top) with a solid fill so
     nothing shows through from behind.
     """
@@ -32,6 +34,14 @@ class Attractor(Effect):
     SPIN_QUIET = 0.005
     SPIN_KICK  = 0.022
     SPIN_MAX   = 0.06
+    # Every large triangle has its own share of that speed, drawn from this
+    # range, so they never turn in step.
+    SPIN_SHARE = (0.45, 1.6)
+    # A beat rise above FLIP_RISE may reverse a triangle. Each triangle
+    # reverses with its own probability and then keeps its direction for at
+    # least FLIP_HOLD frames, so the reversals stay readable.
+    FLIP_RISE = 0.35
+    FLIP_HOLD = 45
 
     @classmethod
     def spin_target(cls, bass, mid, high):
@@ -61,14 +71,22 @@ class Attractor(Effect):
         self._sweep_diag  = 0.0          # set on build (screen diagonal)
 
     # ------------------------------------------------------------------
+    def _tile_width(self):
+        """Tile width: N_COLS tiles span the longer side of the frame.
+
+        Sizing from the width alone made a portrait or very narrow frame
+        build thousands of tiny tiles.
+        """
+        return max(self._W, self._H, 1) / self.N_COLS
+
     def _build_grid(self):
         self.tiles.clear()
         self.filled_ids.clear()
         self.active_ids.clear()
-        tw = self._W / self.N_COLS
+        tw = self._tile_width()
         th = tw * math.sqrt(3) / 2
         # Start one tile outside each edge so no clipped triangles appear at borders
-        n_cols_ext = self.N_COLS + 2   # one extra column each side
+        n_cols_ext = math.ceil(self._W / tw - 1e-9) + 2   # one extra column each side
         n_rows = int(self._H / th) + 3  # one extra row each side
         x0 = -tw
         y0 = -th
@@ -124,12 +142,16 @@ class Attractor(Effect):
             "scale":   1.0,
             "svel":    0.0,
             "life":    0,      # frames remaining as active; 0 = not active / falling back
+            "spin_dir":   1.0,  # turning direction while large
+            "spin_share": 1.0,  # own share of the common spin speed
+            "flip_odds":  0.5,  # chance to reverse on a strong beat
+            "flip_cd":    0.0,  # frames until the next reversal is allowed
         }
 
     def _visible_indices(self):
         """Tiles whose centroid is within a half-tile margin of the screen."""
         W, H = self._W, self._H
-        tw = W / self.N_COLS
+        tw = self._tile_width()
         m  = tw
         return [i for i, t in enumerate(self.tiles)
                 if -m <= t["cx"] < W + m and -m <= t["cy"] < H + m]
@@ -137,7 +159,7 @@ class Attractor(Effect):
     def _interior_indices(self):
         """Tiles whose centroid is comfortably inside the screen (not edge tiles)."""
         W, H  = self._W, self._H
-        tw    = W / self.N_COLS
+        tw    = self._tile_width()
         margin = tw * 1.5   # stay at least 1.5 tile-widths from each edge
         return [i for i, t in enumerate(self.tiles)
                 if margin <= t["cx"] < W - margin and margin <= t["cy"] < H - margin]
@@ -177,7 +199,17 @@ class Attractor(Effect):
             tile = self.tiles[idx]
             self.active_ids.append(idx)
             tile["life"] = float(self._rng.integers(self.ACTIVE_LIFE_MIN, self.ACTIVE_LIFE_MAX))
-            tile["rot_vel"] = float(self._rng.choice([-1,1]) * self._rng.uniform(.008,.018))
+            tile["spin_dir"] = float(self._rng.choice([-1,1]))
+            tile["spin_share"] = float(self._rng.uniform(*self.SPIN_SHARE))
+            # Keep simultaneous triangles clearly apart in speed.
+            others = [self.tiles[i]["spin_share"] for i in self.active_ids if i != idx]
+            for _ in range(8):
+                if all(abs(tile["spin_share"]-other) > .25 for other in others):
+                    break
+                tile["spin_share"] = float(self._rng.uniform(*self.SPIN_SHARE))
+            tile["flip_odds"] = float(self._rng.uniform(.3,.8))
+            tile["flip_cd"] = 0.
+            tile["rot_vel"] = tile["spin_dir"] * self.SPIN_QUIET * tile["spin_share"]
             tile["home_cx"], tile["home_cy"] = tile["cx"], tile["cy"]
 
     def _resize_grid(self, W, H):
@@ -191,12 +223,13 @@ class Attractor(Effect):
                 break
             idx = min(candidates, key=lambda i: (self.tiles[i]["cx"]-x*W)**2 + (self.tiles[i]["cy"]-y*H)**2)
             tile = self.tiles[idx]
-            for key in ("hue","hvel","bright","rot","rot_vel","scale","svel","life"):
+            for key in ("hue","hvel","bright","rot","rot_vel","scale","svel","life",
+                        "spin_dir","spin_share","flip_odds","flip_cd"):
                 tile[key] = previous[key]
             tile["home_cx"],tile["home_cy"] = tile["cx"],tile["cy"]
             self.active_ids.append(idx)
 
-    def _advance(self, bass, mid, high, step, kick=0.):
+    def _advance(self, bass, mid, high, step, kick=0., rise=0.):
         self.hue += .003 * step
         self._swap_cd -= step
         self._auto_cd -= step
@@ -225,16 +258,25 @@ class Attractor(Effect):
             if active:
                 tile["life"] = max(0.,tile["life"]-step)
             alive = active and tile["life"] > 0
-            if alive and kick > 0:
-                kicked = tile["rot_vel"]+math.copysign(kick, tile["rot_vel"] or 1)
-                tile["rot_vel"] = max(-self.SPIN_MAX, min(self.SPIN_MAX, kicked))
+            if alive:
+                tile["flip_cd"] = max(0., tile["flip_cd"]-step)
+                # A strong beat may turn this triangle around; the speed then
+                # eases through zero into the new direction.
+                if rise > self.FLIP_RISE and tile["flip_cd"] <= 0:
+                    tile["flip_cd"] = self.FLIP_HOLD
+                    if self._rng.random() < tile["flip_odds"]:
+                        tile["spin_dir"] = -tile["spin_dir"]
+                if kick > 0:
+                    kicked = tile["rot_vel"]+tile["spin_dir"]*kick*tile["spin_share"]
+                    tile["rot_vel"] = max(-self.SPIN_MAX, min(self.SPIN_MAX, kicked))
             target = 4.5 + bass*1.2 + mid*.4 if alive else 1.
             for _ in range(substeps):
                 tile["svel"] += (target-tile["scale"])*.14*dt
                 tile["svel"] *= .74**dt
                 tile["scale"] += tile["svel"]*dt
                 if alive:
-                    target_speed = math.copysign(self.spin_target(bass,mid,high),tile["rot_vel"] or 1)
+                    target_speed = min(self.SPIN_MAX, self.spin_target(bass,mid,high)
+                                       *tile["spin_share"])*tile["spin_dir"]
                     tile["rot_vel"] += (target_speed-tile["rot_vel"])*(1-.93**dt)
                 else:
                     tile["rot_vel"] += -tile["rot"]*.05*dt
@@ -256,9 +298,10 @@ class Attractor(Effect):
         if beat > .25 and self._beat_prev <= .25 and self._beat_cd <= 0:
             self._activate(bass)
             self._beat_cd = 20
-        kick = min(max(0., beat-self._beat_prev), 1.5)*self.SPIN_KICK
+        rise = min(max(0., beat-self._beat_prev), 1.5)
+        kick = rise*self.SPIN_KICK
         self._beat_prev = beat
-        self._advance(bass,mid,high,step,kick)
+        self._advance(bass,mid,high,step,kick,rise)
         for i,tile in enumerate(self.tiles):
             if i in self.active_ids:
                 continue

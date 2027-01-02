@@ -42,6 +42,7 @@ if TYPE_CHECKING:
     from gl_renderer import GLRenderer
 
 from .base import Effect
+from .utils import CLOCK_WRAP
 
 # ── Shaders ───────────────────────────────────────────────────────────────────
 
@@ -172,8 +173,8 @@ class PlasmaGL(Effect):
         motion, light = self._audio_response(beat)
         bass, mid, high = motion
         step = self._frame_step()
-        self._hue += .0005 * step
-        self._time += (.005 + bass*.002 + mid*.001 + high*.0005) * step
+        self._hue = (self._hue + .0005 * step) % 1.0
+        self._time = (self._time + (.005 + bass*.002 + mid*.001 + high*.0005) * step) % CLOCK_WRAP
         self._warp = self._smooth(self._warp, min(.14,.04+bass*.025+mid*.01+high*.005),.025)
         return bass, mid, high
 
@@ -217,7 +218,8 @@ class PlasmaGL(Effect):
         rh = max(1, h // div)
         self._fallback_surf = pygame.Surface((rw, rh))
         xs = np.linspace(-math.pi * 2.5, math.pi * 2.5, rw)
-        ys = np.linspace(-math.pi * 2.5, math.pi * 2.5, rh)
+        # Top row first: y grows upward, as in the shader.
+        ys = np.linspace(math.pi * 2.5, -math.pi * 2.5, rh)
         X, Y = np.meshgrid(xs, ys)
         self._X = X; self._Y = Y
 
@@ -265,7 +267,11 @@ class PlasmaGL(Effect):
         """
         r = renderer or self.renderer
         if r is None or not HAS_MODERNGL:
-            raise RuntimeError("A GLRenderer is required for draw_frame()")
+            if not HAS_PYGAME:
+                raise RuntimeError("A GLRenderer is required for draw_frame()")
+            # Without a GL context fall back to the CPU field, as the other
+            # shader effects do, instead of failing the offscreen adapter.
+            return super()._draw_frame(width, height, waveform, fft, beat, tick, renderer)
 
         bass, mid, high = self._advance(fft, beat)
         self._ensure_shader(r)
@@ -276,6 +282,8 @@ class PlasmaGL(Effect):
         cached = self._fbo_cache.get(key)
         current = getattr(r, "is_offscreen_current", lambda fbo, w, h: True)
         if cached is None or not current(cached, width, height):
+            if len(self._fbo_cache) >= 8:
+                self._fbo_cache.clear()     # stale handles; the renderer owns them
             self._fbo_cache[key] = r.offscreen(width, height)
         fbo = self._fbo_cache[key]
 

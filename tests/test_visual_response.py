@@ -13,7 +13,6 @@ from effects.base import Effect
 from effects.aurora import Aurora
 from effects.butterflies import Butterflies
 from effects.fireworks import Fireworks
-from effects.liquidlight import LiquidLight
 from effects.persistence import Persistence
 from effects.phason import Phason
 from effects.plasma_gl import PlasmaGL
@@ -21,7 +20,6 @@ from effects.slimemold import SlimeMold
 from effects.chromatic import Chromatic
 from effects.cube import Cube
 from effects.ferrofluid import Ferrofluid
-from effects.nova import Nova
 from effects.gl_field import FullscreenField
 from effects.hyperbolic import Hyperbolic
 from effects.lattice import Lattice
@@ -271,7 +269,7 @@ class VisualResponseTests(unittest.TestCase):
         return app
 
     def test_reported_cpu_effects_remain_visible_on_gl_composition(self):
-        for cls in (Butterflies,Fireworks,Aurora,LiquidLight,SlimeMold):
+        for cls in (Butterflies,Fireworks,Aurora,SlimeMold):
             effect = self.host.create(cls)
             app = self._composition_app(effect)
             for tick in range(30):
@@ -311,17 +309,6 @@ class VisualResponseTests(unittest.TestCase):
         np.testing.assert_allclose(effect._anchors,anchors*2)
         self.assertEqual(app.display.target.get_at((100,100))[:3],(20,40,80))
 
-    def test_field_resize_preserves_dye(self):
-        effect=self.host.create(LiquidLight)
-        effect._dye.fill(.35)
-        expected=effect._dye.copy()
-        self.host.width,self.host.height=640,480
-        self.surface = pygame.Surface((640,480))
-        with mock.patch.object(effect,'_render'),mock.patch.object(effect,'_inject_vortex'),mock.patch.object(effect,'_advect'):
-            self.draw(effect)
-        self.assertGreater(float(effect._dye.mean()),.2)
-        self.assertGreater(effect._dye.shape[0],expected.shape[0])
-
     def test_effect_change_drops_previous_frame_and_clears_gl_framebuffer(self):
         app=self._composition_app(self.host.create(Butterflies))
         app.display.target.fill((255,100,50,255))
@@ -342,7 +329,9 @@ class VisualResponseTests(unittest.TestCase):
         renderer.ctx.clear.assert_called_once_with(0.,0.,0.,1.)
         app.postfx.release.assert_called_once()
 
-    def test_switching_to_nova_selects_one_intensity_step_lower(self):
+    def test_switching_to_an_effect_selects_its_own_default_intensity(self):
+        class Nova(Butterflies):
+            DEFAULT_GAIN = .6
         app=self._composition_app(self.host.create(Butterflies))
         app.tick,app.cf_frames=0,45
         app.display.renderer=types.SimpleNamespace(ctx=mock.Mock())
@@ -462,14 +451,14 @@ class VisualResponseTests(unittest.TestCase):
         for tick in range(60): self.draw(effect,.1,tick)
         before=[(b.x,b.y) for b in effect._butterflies]
         for tick in range(60,180): self.draw(effect,.1,tick)
-        w,h=effect._trail.get_size()
+        w,h=effect._size
         self.assertTrue(effect._butterflies)
         for b in effect._butterflies:
             self.assertGreater(b.x,w*.03)
             self.assertLess(b.x,w*.97)
             self.assertGreater(b.y,h*.03)
             self.assertLess(b.y,h*.97)
-            self.assertLess(b.scale*22,h*.20)
+            self.assertLess(b.size*1.22,h*.20)
         distances=[math.hypot(b.x-x,b.y-y) for b,(x,y) in zip(effect._butterflies,before)]
         self.assertGreater(max(distances),h*.05)
 
@@ -484,7 +473,7 @@ class VisualResponseTests(unittest.TestCase):
             self.assertLess(abs(effect._warp-previous_warp),.004)
 
     def test_owned_feedback_does_not_accumulate_stale_maximum_colours(self):
-        effect=self.host.create(LiquidLight)
+        effect=self.host.create(SlimeMold)
         app=self._composition_app(effect)
         app.display.target.fill((255,0,0,255))
         with mock.patch.object(effect,'render'):
@@ -594,16 +583,6 @@ class VisualResponseTests(unittest.TestCase):
             self.assertGreater(effect._bounce_vel,0.)
         finally:
             self.host.mid,self.host.treble=old
-
-    def test_liquidlight_never_reaches_full_brightness(self):
-        effect=self.host.create(LiquidLight)
-        surface=pygame.Surface((320,240))
-        for tick in range(600):
-            surface.fill((0,0,0))
-            self.draw(effect,1. if tick%30==0 else .2,tick,surface)
-        pixels=pygame.surfarray.array3d(surface)
-        self.assertLessEqual(int(pixels.max()),int(255*effect.MAX_GLOW)+1)
-        self.assertGreater(int(pixels.max()),60)
 
     def test_yantra_slows_in_silence_and_keeps_its_speed_with_music(self):
         old=self.host.is_silent

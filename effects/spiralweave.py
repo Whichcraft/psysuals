@@ -16,6 +16,7 @@ import math
 
 import numpy as np
 
+from .utils import CLOCK_WRAP
 from .field_engine import AnalyticField, BeatRing, add_hue, smoothstep, tonemap
 
 
@@ -145,11 +146,11 @@ class SpiralWeave(AnalyticField):
         motion_scale, accent = self._profile_response()
         bass, mid = float(motion[0]), float(motion[1])
         pulse = float(light[0])
-        self._time += dt*(1.+mid*.2)
+        self._time = (self._time + dt*(1.+mid*.2)) % CLOCK_WRAP
         # The arms stream outward all the time; bass speeds them up.
         self._travel = (self._travel+dt*(.55+min(bass, 1.5)*.60)*motion_scale) % self.TRAVEL_WRAP
         self._twist += (1.1+min(mid, 1.5)*.7-self._twist)*(1.-.97**step)
-        self._turn += dt*.10*motion_scale
+        self._turn = (self._turn + dt*.10*motion_scale) % math.tau
         self._hue = (self._hue+dt*.02) % 1.
         # Beat spring: a rise throws the vortex outward, then it settles.
         rise = max(0., pulse-self._beat_prev)

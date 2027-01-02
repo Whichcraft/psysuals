@@ -12,36 +12,36 @@ from effects import MODES
 # black frames and major geometry/palette regressions.
 BASELINE = {
     "Yantra": (5381, 190386), "Cube": (2047, 75283),
+    "Cube2": (1529, 36818), "Lissajous2": (1137, 82994),
     "TriFlux": (18771, 1143359), "Lissajous": (446, 37219),
     "Tunnel": (15859, 320990), "Corridor": (18938, 296785),
-    "Nova": (3266, 116423),
     "Bubbles": (19200, 1274888), "Plasma": (19200, 558864),
     "Branches": (4578, 123481),
-    "BranchesWeave": (19200, 282084), "Butterflies": (17292, 625300),
+    "Butterflies": (349, 10373),
     "FlowField": (19200, 892884), "Fireworks": (1017, 68958),
-    "Aurora": (14009, 124197), "Lattice": (17787, 406107),
-    "Magnetar": (18057, 322668),
+    "Aurora": (19200, 207915), "Lattice": (17787, 406107),
+    "Magnetar": (18296, 332056),
     "SlimeMold": (16606, 732669), "Mobius": (6025, 168840),
-    "Chromatic": (3308, 108091), "Persistence": (9335, 126875),
+    "Chromatic": (3308, 108091), "Persistence": (10029, 200980),
     "Synapse": (2070, 50689), "Heartbeat": (11644, 153948),
     "Hyperbolic": (19200, 127052),
-    "LiquidLight": (19200, 172183), "Cymatica": (10988, 229039),
-    "Phason": (17096, 449507), "Tesseract": (2654, 156805),
-    "Ferrofluid": (19200, 110168),
+    "Cymatica": (10988, 229039),
+    "Phason": (19200, 406211), "Tesseract": (2654, 156805),
+    "Ferrofluid": (11773, 144224),
     "ChromaWeave": (19200, 428073),
     "Horizon": (19200, 269235),
     "Caustics": (19200, 589797), "Lanterns": (19155, 184059),
     "MandalaLoom": (19200, 416576), "PrismTide": (19200, 332753),
-    "SpiralWeave": (19200, 387869), "NovaWeave": (19200, 289669),
+    "SpiralWeave": (19200, 387869), "NovaWeave": (19200, 303268),
     "HexLoom": (19200, 352986), "MoireWeave": (19192, 207275),
-    "LotusBloom": (19200, 198174),
+    "LotusBloom": (19200, 135265),
     "Spectrum": (3299, 210051), "Waterfall": (2592, 57384),
 }
 
 _WAVEFORM = np.sin(np.linspace(0, np.pi * 8, 1024)).astype(np.float32)
 _FFT = np.linspace(0.0, 1.0, 1024 // 2, dtype=np.float32)
 _BEATS = (0.0, 1.2, 0.0, 2.0, 0.0, 1.2, 0.0, 0.0)
-_WARMUP_FRAMES = {"Butterflies": 24}
+_WARMUP_FRAMES = {"Butterflies": 120}
 
 
 class VisualRegressionTests(unittest.TestCase):

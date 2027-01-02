@@ -112,14 +112,18 @@ class Fireworks(Effect):
         width, height = self._trail.get_size()
         if self._flow_x is None or self._flow_x.shape != (width, height):
             self._reset_flow(width, height)
-        np.sin(self._flow_y * 0.055 + tick * 0.018, out=self._flow_vx)
-        np.cos(self._flow_x * 0.047 - tick * 0.014, out=self._flow_vy)
+        # Phases are reduced to one turn before they meet 32-bit arrays.
+        np.sin(self._flow_y * 0.055 + (tick * 0.018) % math.tau, out=self._flow_vx)
+        np.cos(self._flow_x * 0.047 - (tick * 0.014) % math.tau, out=self._flow_vy)
         self._flow_vx *= strength
         self._flow_vy *= strength
         np.clip(self._flow_x - self._flow_vx, 0, width - 1, out=self._flow_vx)
         np.clip(self._flow_y - self._flow_vy, 0, height - 1, out=self._flow_vy)
         if self._external_vx is not None:
             self._external_cache_vx[:] = self._external_vx[
+                self._external_sample_y[:, None], self._external_sample_x[None, :]
+            ].T * 0.18
+            self._external_cache_vy[:] = self._external_vy[
                 self._external_sample_y[:, None], self._external_sample_x[None, :]
             ].T * 0.18
             self._flow_vx += self._external_cache_vx
@@ -313,3 +317,4 @@ class Fireworks(Effect):
 
     def release(self):
         self._feedback_fbo = None
+        super().release()

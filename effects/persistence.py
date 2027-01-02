@@ -66,6 +66,7 @@ class Persistence(Effect):
         self._morph_projection = 0.5
         self._beat_prev = 0.0
         self._scaled = None
+        self._output = None
 
         # Build Platonic solid wireframe geometry
         phi = (1.0 + math.sqrt(5.0)) / 2.0
@@ -230,5 +231,12 @@ class Persistence(Effect):
                 pygame.draw.line(self._scaled, col, p1, p2, thickness)
 
         # Scale up to full resolution
-        scaled = pygame.transform.smoothscale(self._scaled, surf.get_size())
-        surf.blit(scaled, (0, 0))
+        # Blend with MAX so the composer's trail fade and any background layer
+        # under this effect survive; an opaque blit would erase both.
+        if self._scaled.get_size() == surf.get_size():
+            scaled = self._scaled
+        else:
+            if self._output is None or self._output.get_size() != surf.get_size():
+                self._output = pygame.Surface(surf.get_size())
+            scaled = pygame.transform.smoothscale(self._scaled, surf.get_size(), self._output)
+        surf.blit(scaled, (0, 0), special_flags=pygame.BLEND_RGB_MAX)

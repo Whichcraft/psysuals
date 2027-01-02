@@ -14,6 +14,7 @@ import math
 
 import numpy as np
 
+from .utils import CLOCK_WRAP
 from .field_engine import AnalyticField
 
 
@@ -43,12 +44,18 @@ void main() {
     float sparkleGain=u_high*0.18*u_accent;
     for(int i=0;i<3;++i) {
         float layer=float(i);
-        float u=depth*(2.6+layer*0.7)-u_travel*(1.0+layer*0.15);
+        float spread=depth*(2.6+layer*0.7);
+        float u=spread-u_travel*(1.0+layer*0.15);
         float band=floor(u);
         float f=fract(u)-0.5;
-        // Golden-ratio phase step: every band differs from its neighbours.
-        float phase=fract(band*0.6180340+layer*0.29)*6.2831853;
-        float v=folded*(4.0+layer)+u_twist*u+phase;
+        // Near-golden phase step: every band differs from its neighbours.
+        // 0.618 (not the exact ratio) repeats every 500 bands, which lets
+        // the travel clock wrap without a jump.
+        float phase=fract(band*0.618+layer*0.29)*6.2831853;
+        // The twist follows the place on screen, not the distance travelled:
+        // tied to the travel it grew without limit and scrambled the weave
+        // on every change of the mids after a few minutes.
+        float v=folded*(4.0+layer)+u_twist*spread+phase;
         float weave=sin(f*6.2831853+sin(v*3.0+u_time*0.3)*0.9)*cos(v*2.0-u_time*0.25+layer);
         float thread=exp(-70.0*weave*weave);
         float halo=exp(-7.0*abs(weave));
@@ -90,11 +97,12 @@ def _loom_rgb(x, y, uniforms):
     colour = np.empty(radius.shape+(3,), dtype=np.float32)
     colour[:] = (.010, .006, .030)
     for layer in range(3):
-        u = depth*(2.6+layer*.7)-uniforms['u_travel']*(1.+layer*.15)
+        spread = depth*(2.6+layer*.7)
+        u = spread-uniforms['u_travel']*(1.+layer*.15)
         band = np.floor(u)
         f = u-band-.5
-        phase = np.mod(band*.6180340+layer*.29, 1.)*math.tau
-        v = folded*(4.+layer)+uniforms['u_twist']*u+phase
+        phase = np.mod(band*.618+layer*.29, 1.)*math.tau
+        v = folded*(4.+layer)+uniforms['u_twist']*spread+phase
         weave = np.sin(f*math.tau+np.sin(v*3.+time*.3)*.9)*np.cos(v*2.-time*.25+layer)
         thread = np.exp(-70.*weave*weave)
         halo = np.exp(-7.*np.abs(weave))
@@ -128,6 +136,9 @@ class MandalaLoom(AnalyticField):
     CPU_FIELD = staticmethod(_loom_rgb)
     RING_START = math.log(0.12)     # depth where a beat ring is launched
     RING_END = math.log(2.5)        # depth beyond the frame corners
+    # Every layer's travel factor (1, 1.15, 1.3) times this is a multiple of
+    # 500 bands, the period of the band phases, so the wrap is seamless.
+    TRAVEL_WRAP = 10000.
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -146,11 +157,11 @@ class MandalaLoom(AnalyticField):
         motion_scale, accent = self._profile_response()
         mid = float(motion[1])
         pulse = float(light[0])
-        self._time += dt*(1.+mid*.2)
+        self._time = (self._time + dt*(1.+mid*.2)) % CLOCK_WRAP
         # Bands travel outward all the time; mids speed them up and twist them.
-        self._travel += dt*(.35+mid*.40)*motion_scale
+        self._travel = (self._travel + dt*(.35+mid*.40)*motion_scale) % self.TRAVEL_WRAP
         self._twist += (.15+min(mid, 1.5)*.35-self._twist)*(1.-.97**(dt*60.))
-        self._turn += dt*.05*motion_scale
+        self._turn = (self._turn + dt*.05*motion_scale) % math.tau
         self._hue = (self._hue+dt*.015) % 1.
         # Every clear beat rise launches a gold ring from the centre.
         rise = pulse-self._pulse_prev

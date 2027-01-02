@@ -4,7 +4,7 @@ import numpy as np
 import pygame
 
 from effects.caustics import Caustics, _MAX_RIPPLES
-from effects.lanterns import Lanterns, _MAX_LANTERNS, _MAX_SPARKS
+from effects.lanterns import Lanterns, _GLOW_CACHE_PIXELS, _MAX_LANTERNS, _MAX_SPARKS
 from tests.render_host import RenderHost
 
 
@@ -68,7 +68,7 @@ class CausticsLanternsTests(unittest.TestCase):
         self.frames(effect, 600, beat=lambda t: 1.5 if t % 4 < 2 else 0.0)
         self.assertLessEqual(len(effect._lanterns), _MAX_LANTERNS)
         self.assertLessEqual(len(effect._sparks), _MAX_SPARKS)
-        self.assertLessEqual(len(effect._glow_cache), 161)
+        self.assertLessEqual(effect._glow_pixels, max(_GLOW_CACHE_PIXELS, effect._glow_budget))
 
     def test_odd_sizes_and_short_spectra_render(self):
         for cls in (Caustics, Lanterns):

@@ -26,7 +26,6 @@ class Bars(Effect):
         high = self.frame.treble
 
         self.hue += 0.003 + mid * 0.005
-        bar_w   = W // self.n
         fft     = padded(fft, int(self.edges[-1]))
         sums    = np.add.reduceat(fft[:self.edges[-1]], self.edges[:-1])
         heights = sums / np.maximum(np.diff(self.edges), 1).astype(float)
@@ -39,9 +38,11 @@ class Bars(Effect):
         for i, h in enumerate(self.display):
             bar_h = int(h * H * 0.82)
             peak  = int(self.peaks[i] * H * 0.82)
-            x     = i * bar_w
+            # Bars span the whole width: each takes its share of the frame,
+            # instead of a whole-pixel width that left the right edge empty.
+            x     = i * W // self.n
             hue   = (self.hue + i / self.n) % 1.0
-            bw = max(1, bar_w - 2)
+            bw = max(1, (i + 1) * W // self.n - x - 2)
             pygame.draw.rect(surf, hsl(hue, l=0.38 + h * 0.42),
                              (x, H - bar_h, bw, bar_h))
             if bar_h > 0:
@@ -49,11 +50,15 @@ class Bars(Effect):
                                  (x, H - peak - 3, bw, 3))
 
         # Waveform amplitude and thickness react to treble transients
-        step = max(1, len(waveform) // W)
-        amp  = 120 + high * 120
+        # Sized relative to the frame (equal to the old fixed 120 px at
+        # 1080p) and with the treble bounded: in absolute pixels the line
+        # left small frames, and very loud treble painted the frame white.
+        wave_high = min(max(float(high), 0.0), 1.5)
+        step = max(1, len(waveform) // max(W, 1))
+        amp  = (120 + wave_high * 120) * H / 1080.0
         pts  = [(int(i * W / (len(waveform) // step)),
                  int(H // 2 + waveform[i * step] * amp))
                 for i in range(len(waveform) // step)]
         if len(pts) > 1:
-            lw = max(1, int(2 + high * 3))
-            pygame.draw.lines(surf, hsl(self.hue, l=0.75 + high * 0.15), False, pts, lw)
+            lw = max(1, int((2 + wave_high * 3) * min(1.0, H / 540.0)))
+            pygame.draw.lines(surf, hsl(self.hue, l=min(0.92, 0.75 + wave_high * 0.15)), False, pts, lw)

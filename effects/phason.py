@@ -7,6 +7,7 @@ import pygame.surfarray as surfarray
 
 from .base import Effect
 from .gl_field import FullscreenField
+from .utils import CLOCK_WRAP
 
 
 _FRAGMENT_SHADER = """
@@ -47,7 +48,8 @@ class Phason(Effect):
     CONTINUOUS_QUALITY = True
     RES_DIV = 1
     MAX_WAVES = 11
-    MAX_FIELD = 1.0
+    # Seven unit waves averaged, plus the pulse wave (at most 0.2 + 0.12*0.25).
+    MAX_FIELD = 1.25
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -65,6 +67,7 @@ class Phason(Effect):
         self._beat_prev = 0.0
         self._pulse = 0.0
         self._time = 0.0
+        self._cpu_bass = 0.0
         self._gl_field = FullscreenField(_FRAGMENT_SHADER)
         self._reset_state()
 
@@ -72,7 +75,8 @@ class Phason(Effect):
         W, H, _ = self._render_size()
         self._W, self._H = W, H
         xx = np.linspace(-math.tau, math.tau, W, dtype=np.float32)
-        yy = np.linspace(-math.tau, math.tau, H, dtype=np.float32)
+        # Top row first: y grows upward, as in the shader.
+        yy = np.linspace(math.tau, -math.tau, H, dtype=np.float32)
         self._x, self._y = np.meshgrid(xx, yy)
         self._field = np.zeros((H, W), dtype=np.float32)
         self._field_work = np.zeros_like(self._field)
@@ -82,14 +86,14 @@ class Phason(Effect):
         self._scaled = pygame.Surface((max(1, self.frame.width), max(1, self.frame.height)))
 
     def _cpu_colours(self, region, high):
-        field = np.clip(self._field[region], -self.MAX_FIELD, self.MAX_FIELD)
-        intensity = np.clip((field + 1.0) * 0.5, 0.0, 1.0)
-        hue = (self._hue + intensity * 0.72 + high * 0.03) % 1.0
-        red = np.clip((np.sin(hue * math.tau) * 127 + 128) * intensity, 0, 255)
-        green = np.clip((np.sin((hue + 0.333) * math.tau) * 127 + 128) * intensity, 0, 255)
-        blue = np.clip((np.sin((hue + 0.667) * math.tau) * 127 + 128) * intensity, 0, 255)
-        colors = np.stack((red, green, blue), axis=-1).astype(np.uint8)
-        return colors
+        """Same colouring as the shader: contour bands on the wave field."""
+        field = self._field[region]
+        bands = 0.5 + 0.5 * np.cos(field * 11.0 + self._time * 0.42)
+        hue = self._hue + field * 0.21 + bands * 0.22 + high * 0.025
+        light = np.clip(0.12 + bands * 0.62 + self._cpu_bass * 0.10 + self._pulse * 0.13, 0.0, 0.95)
+        colors = np.stack([np.clip(0.5 + 0.5 * np.cos(math.tau * (hue + offset)), 0.0, 1.0) * light
+                           for offset in (0.0, 0.3333, 0.6667)], axis=-1)
+        return (colors * 255.0).astype(np.uint8)
 
     def _render(self, surf, high):
         pixels = surfarray.pixels3d(self._surface)
@@ -125,6 +129,7 @@ class Phason(Effect):
                       for angle in self._angles[:wave_count]]
         for first in range(0, self._H, 64):
             self._compute_cpu_rows(np.s_[first:min(first+64, self._H)], mid, directions)
+        self._cpu_bass = bass
         self._render(surf, high)
 
     def _compute_cpu_rows(self, region, mid, directions):
@@ -151,13 +156,14 @@ class Phason(Effect):
         np.cos(wave, out=wave)
         wave *= .20 + self._pulse*.25
         np.add(field, wave, out=field)
-        np.clip(field, -1.0, 1.0, out=self._field[region])
+        np.clip(field, -self.MAX_FIELD, self.MAX_FIELD, out=self._field[region])
 
     def _advance_state(self, beat):
         motion, light = self._audio_response(beat)
         bass,mid,high = motion
         step = self._frame_step()
-        self._time += (.004 + mid*.0024 + bass*.0014) * step
+        # Wave speeds are whole thousandths, so this clock wraps at 1000 turns.
+        self._time = (self._time + (.004 + mid*.0024 + bass*.0014) * step) % (CLOCK_WRAP*10.)
         self._hue = (self._hue + (.00025 + mid*.0002) * step) % 1
         self._pulse = self._smooth(self._pulse, min(.12, bass*.08), .025)
         return bass,mid,high

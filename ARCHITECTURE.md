@@ -1,4 +1,4 @@
-# psysuals — Architecture (3.29.0)
+# psysuals — Architecture (3.30.0)
 
 ## Ownership
 
@@ -22,7 +22,7 @@ configuration belongs to an instance; config.py has been removed.
 | settings.py | JSON settings/presets under ~/.config/psysuals/, including show_overlay (top-left status text, default off) |
 | gl_renderer.py | Programs, uploads and renderer-owned offscreen targets |
 | effects/ | Registered implementations and instance simulation state |
-| effects/field_engine.py | AnalyticField base for fullscreen shader fields with a parallel NumPy fallback (ChromaWeave, MandalaLoom, PrismTide, SpiralWeave, NovaWeave, HexLoom, MoireWeave, LotusBloom, BranchesWeave) |
+| effects/field_engine.py | AnalyticField base for fullscreen shader fields with a parallel NumPy fallback (ChromaWeave, MandalaLoom, PrismTide, SpiralWeave, NovaWeave, HexLoom, MoireWeave, LotusBloom, Aurora) |
 | effects/intensity.py | Ten intensity levels per effect: per-effect gain ranges, level/gain conversion and the mid/treble scale |
 
 Each VisualizerApp owns its audio configuration, UI selections, target FPS,
@@ -98,8 +98,8 @@ It returns a fresh uint8 RGBA array shaped (height, width, 4). It temporarily
 binds only this instance's output context and restores it on success/failure.
 A supplied renderer becomes the active renderer until detached; switching
 renderers detaches old context-owned resources. GPU effects implement the
-_draw_frame hook. Plasma requires GL; Phason, Ferrofluid and the field-engine
-effects retain CPU fallbacks.
+_draw_frame hook. Plasma, Phason, Ferrofluid and the field-engine effects
+retain CPU fallbacks, on screen and in the offscreen adapter.
 
 Fullscreen field effects subclass effects.field_engine.AnalyticField instead of
 writing their own GL/CPU plumbing. They set FRAGMENT_SHADER and CPU_FIELD (a
@@ -109,11 +109,23 @@ renderer the shader draws through FullscreenField.render_screen: it uses at most
 MAX_GL_PIXELS (1920x1080) times the quality governor's scale, rendering into a
 reduced offscreen framebuffer that is upscaled with linear filtering when that
 is below the screen size. A field that sets LARGE_SCREEN_GL_PIXELS (1280x720
-for all weave fields except PrismTide) uses that smaller budget on screens
+for all weave fields except PrismTide, and for Aurora) uses that smaller budget on screens
 above 1080p. Otherwise the field is sampled on at most
 MAX_CPU_PIXELS (512x288) in row tiles on a shared thread pool and smoothly
 scaled to the output. Phason and Ferrofluid use render_screen with the quality
 scale only, so they stay at full resolution until the governor steps down. The pool is internal; callers still serialize per instance.
+
+Shader clocks must stay small. Uniforms are 32-bit floats, so a clock that
+only grows loses resolution (several milliseconds after a day) and the image
+stutters. Every clock sent to a shader therefore wraps at a period where all
+terms that read it repeat: effects.utils.CLOCK_WRAP (100 turns) where the
+clock is multiplied by whole hundredths before a sine or cosine, a multiple
+of it where two such factors meet (Aurora's drift clock, Phason), and a
+dedicated period for clocks that do not fit (Ferrofluid's spike clock, Mandala
+Loom's travel). A new multiplier must keep that property, and a clock must
+never be multiplied by a value that changes with the audio: accumulate the
+phase instead. tests/test_bug_hunt_effects.py checks both for the existing
+effects.
 
 Host initialization changes deliberately: pass EffectOptions instead of global
 dimensions/an initialization flag. An optional initial frame can be supplied
@@ -130,20 +142,29 @@ Reduced-resolution images scale to the full output. SlimeMold retains its TV
 detail floor. CPU post-processing precedes UI; direct-GL post-processing follows
 UI upload, preserving the existing order.
 
-Mode switches clear presentation/GPU buffers and reset gain to the effect's level 5 (its DEFAULT_GAIN). MODES has 42
+Mode switches clear presentation/GPU buffers and reset gain to the effect's level 5 (its DEFAULT_GAIN). MODES has 41
 entries with Spectrum and Waterfall last. Settings and presets store the mode
 name; resolve_mode() restores by name, maps nameless saves through the 3.22
-order, moves replaced effects to their replacement (Spiral to SpiralWeave)
-and sends removed effects (Mycelium) to mode 0.
-Recipes select full-registry backgrounds; Shift+B cycles the first nine.
+order, moves replaced effects to their replacement (Spiral to SpiralWeave,
+Nova to NovaWeave, BranchesWeave back to Branches, Butterflies2 to
+Butterflies) and sends removed effects (Mycelium, LiquidLight) to mode 0.
+Cube2 and Lissajous2 are separate registry entries next to Cube and
+Lissajous, not replacements. The three recipes (RECIPES in psysualizer.py)
+select full-registry backgrounds; Shift+B cycles the first nine.
 Preset formats remain unchanged.
+
+When a background is enabled, FrameComposer passes its get_motion_field()
+result to the foreground's set_motion_field(). The base class returns None
+and ignores the input. Ferrofluid is the only producer since LiquidLight was
+removed, and Fireworks the only consumer; without a background the consumer
+receives None.
 
 Display changes detach GPU resources before context replacement. Supported CPU
 simulation state is retained/rescaled; legacy doubles can fall back to rebuild.
 Failed rendering restores its previous frame binding without changing another
 instance. Effect.release() handles inherited detachment; specialized overrides
 own additional buffers and call the base method when using its GPU resources.
-Bubbles retains at most 700 particles and 32 LRU-cached surface sizes.
+Bubbles retains at most 260 bubbles and 32 LRU-cached surface sizes.
 
 GLRenderer owns offscreens. Borrowers check is_offscreen_current() before reuse
 and never release borrowed FBOs. Replacement upload/framebuffer allocation is

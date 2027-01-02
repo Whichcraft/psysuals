@@ -32,10 +32,16 @@ class HorizonTests(unittest.TestCase):
         self.assertEqual(names[-10:], ['Horizon', 'Caustics', 'Lanterns', 'MandalaLoom', 'PrismTide',
                                        'HexLoom', 'MoireWeave', 'LotusBloom',
                                        'Spectrum', 'Waterfall'])
-        self.assertEqual(names.index('Horizon'), 32)
-        # 3.29: the rebuilt effects sit next to the effects they came from.
-        self.assertEqual(names[6:9], ['Nova', 'NovaWeave', 'SpiralWeave'])
-        self.assertEqual(names[names.index('Branches')+1], 'BranchesWeave')
+        self.assertEqual(names.index('Horizon'), 31)
+        # Rebuilt effects sit next to the effects they came from; Nova Weave
+        # has taken Nova's place.
+        self.assertEqual(names[1:3], ['Cube', 'Cube2'])
+        self.assertEqual(names[4:6], ['Lissajous', 'Lissajous2'])
+        self.assertEqual(names[8:10], ['NovaWeave', 'SpiralWeave'])
+        self.assertNotIn('Nova', names)
+        # Branches Weave was removed again; Branches is followed by Butterflies.
+        self.assertEqual(names[names.index('Branches')+1:][:2], ['Butterflies', 'FlowField'])
+        self.assertNotIn('BranchesWeave', names)
         self.assertNotIn('Spiral', names)
 
     def test_silence_still_shows_a_travelling_landscape(self):

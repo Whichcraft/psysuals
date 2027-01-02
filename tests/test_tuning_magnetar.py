@@ -49,7 +49,8 @@ class MagnetarTuningTests(unittest.TestCase):
                & ((xs - kx) ** 2 + (ys - ky) ** 2 > 60 ** 2))
         # Before the rework the backdrop averaged ~44 luminance everywhere.
         self.assertLess(float(np.median(lum)), 3.0)
-        self.assertLess(float(lum[far].mean()), 8.0)
+        # More particles, and some that escape the sink, cross this area now.
+        self.assertLess(float(lum[far].mean()), 12.0)
         # Both bodies remain clearly visible.
         self.assertGreater(float(lum[int(sx), int(sy)]), 150.0)
         self.assertGreater(float(lum.max()), 150.0)
@@ -84,7 +85,58 @@ class MagnetarTuningTests(unittest.TestCase):
         self.assertEqual(effect._n, n)
         self.assertEqual(len(effect._px), n)
         dist = np.hypot(effect._px - sx, effect._py - sy)
-        self.assertLess(float(dist.max()), 0.15 * half)
+        # Free particles were not absorbed: they were bound before this frame
+        # only if they are back at the source now.
+        back = dist < 0.15 * half
+        self.assertGreater(float(back.mean()), 0.6)
+        self.assertLess(float(back.mean()), 0.95)
+
+    def test_free_particles_pass_the_sink_and_leave_the_frame(self):
+        effect = self.host.create(Magnetar)
+        effect._RESEED = 0.0
+        effect.draw(self.surface, self.waveform, self.fft, 0.0, 0)
+        ((sx, sy), (kx, ky)), half = self._internal_poles(effect)
+        effect._free[:] = True
+        self._ring(effect, (sx, sy), 0.2 * half)
+        before = np.hypot(effect._px - sx, effect._py - sy)
+        effect.draw(self.surface, self.waveform, self.fft, 0.0, 1)
+        ((sx, sy), _), _ = self._internal_poles(effect)
+        after = np.hypot(effect._px - sx, effect._py - sy)
+        # Every one of them moves away from the source, also on the sink side.
+        self.assertGreater(float((after - before).min()), 0.05)
+        # Placed on the sink they are not swallowed.
+        effect._free[:] = True
+        effect._px[:], effect._py[:] = kx, ky
+        effect.draw(self.surface, self.waveform, self.fft, 0.0, 2)
+        ((sx, sy), _), _ = self._internal_poles(effect)
+        self.assertGreater(float(np.hypot(effect._px - sx, effect._py - sy).min()), 0.5 * half)
+
+    def test_sink_pull_and_source_size_follow_the_sound(self):
+        quiet = self.host.create(Magnetar)
+        loud = self.host.create(Magnetar)
+        self.host.mid = 0.0
+        for tick in range(120):
+            quiet.draw(self.surface, self.waveform, self.fft, 0.0, tick)
+        self.host.mid = 1.0
+        for tick in range(120):
+            loud.draw(self.surface, self.waveform, self.fft, 1.0, tick)
+        self.assertAlmostEqual(quiet.gravity(), Magnetar._GRAVITY[0], delta=0.02)
+        self.assertLess(quiet.gravity(), 1.0)       # part of the stream escapes
+        self.assertGreater(loud.gravity(), 1.3)     # the whole stream is caught
+        self.assertLessEqual(loud.gravity(), Magnetar._GRAVITY[1] + 1e-9)
+        # The source swells with the held level, beyond its beat pulse.
+        loud._pulse = quiet._pulse = 0.0
+        self.assertGreater(loud._body_scale(), quiet._body_scale() + 0.15)
+        # More of the particles are free when it is loud.
+        self.assertGreater(float(loud._free.mean()), float(quiet._free.mean()))
+
+    def test_particles_use_the_whole_colour_wheel(self):
+        effect = self.host.create(Magnetar)
+        for tick in range(900):
+            effect.draw(self.surface, self.waveform, self.fft, 1.0 if tick % 26 < 3 else 0.2, tick)
+        sectors = np.bincount((effect._tint * 6).astype(int) % 6, minlength=6) / effect._n
+        # Before: every particle ran from orange to blue only.
+        self.assertGreaterEqual(int((sectors > 0.03).sum()), 4)
 
     def _body_light(self, effect, beat, tick):
         """Summed brightness of the body sprites alone, on a black frame."""
@@ -114,7 +166,8 @@ class MagnetarTuningTests(unittest.TestCase):
         # ... stay bounded under any input ...
         for tick in range(50, 80):
             self._body_light(effect, 50.0, tick)
-            self.assertLessEqual(effect._body_scale(), 1.0 + Magnetar._PULSE_GROW + 0.06)
+            self.assertLessEqual(effect._body_scale(),
+                                 1.0 + Magnetar._PULSE_GROW + Magnetar._SWELL + 0.06)
         # ... and return to their rest size in silence.
         for tick in range(80, 200):
             light = self._body_light(effect, 0.0, tick)
