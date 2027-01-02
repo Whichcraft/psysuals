@@ -22,13 +22,7 @@ class Lattice(Effect):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        # Scale resolution divisor dynamically based on screen size (laptop vs TV)
-        if self.frame.width >= 2560:
-            self.RES_DIV = 1  # Full resolution for 1440p / 4K TV screens
-        elif self.frame.width >= 1600:
-            self.RES_DIV = 2  # Half resolution for 1080p Full HD
-        else:
-            self.RES_DIV = 3  # 1/3 resolution for laptops / small screens
+        self._pick_res_div()
 
         self._surf = None
         self._hue = 0.52
@@ -44,7 +38,7 @@ class Lattice(Effect):
         self._cols, self._rows = 14, 9
         self._col_peaks = np.ones(self._cols, dtype=np.float32) * 0.2
 
-        W, H = self.frame.width // self.RES_DIV, self.frame.height // self.RES_DIV
+        W, H = max(1, self.frame.width // self.RES_DIV), max(1, self.frame.height // self.RES_DIV)
         self._resize(W, H)
 
     def _resize(self, W, H):
@@ -90,15 +84,27 @@ class Lattice(Effect):
         normalised = abs(col - centre) / max(centre, 1.0)
         return start + int(normalised * (end - start))
 
+    def _pick_res_div(self):
+        """Resolution divisor for the current frame (laptop vs TV).
+
+        Chosen per frame, not once: the effect outlives a change between
+        window and fullscreen and would keep the old divisor.
+        """
+        if self.frame.width >= 2560:
+            self.RES_DIV = 1  # Full resolution for 1440p / 4K TV screens
+        elif self.frame.width >= 1600:
+            self.RES_DIV = 2  # Half resolution for 1080p Full HD
+        else:
+            self.RES_DIV = 3  # 1/3 resolution for laptops / small screens
+
     def _draw(self, surf, waveform, fft, beat, tick):
+        self._pick_res_div()
         W, H, _ = self._render_size()
         step = self._frame_step()
         if self._surf is None or self._surf.get_size() != (W, H) or self._profile != self._visual_profile():
             self._resize(W, H)
 
         fft_len = len(fft)
-        bass = float(np.mean(fft[:min(6, fft_len)])) if fft_len else 0.0
-        mid = float(np.mean(fft[min(6, fft_len):min(30, fft_len)])) if fft_len > 6 else 0.0
         self._audio, light = self._audio_response(beat)
         bass = float(self._audio[0])
         mid = float(self._audio[1])

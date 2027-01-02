@@ -10,11 +10,13 @@ against each other between the rings.
            springs that snap back, the outer ones a moment later
   Mids   → second ring height and the spin speed
   Treble → third ring height, star brightness and sparkle on the rings
+  Level  → a small light dot at the centre grows and brightens with the sound
 """
 import math
 
 import numpy as np
 
+from .utils import CLOCK_WRAP
 from .field_engine import AnalyticField, add_hue, smoothstep, tonemap
 
 
@@ -22,7 +24,7 @@ _FRAGMENT_SHADER = """
 #version 330 core
 out vec4 fragColor;
 uniform vec2 u_resolution;
-uniform float u_time, u_hue, u_star, u_bass, u_high, u_pulse, u_accent;
+uniform float u_time, u_hue, u_star, u_bass, u_high, u_pulse, u_accent, u_core;
 uniform vec4 u_rot, u_off, u_amp;
 
 vec3 weaveColour(float hue) {
@@ -44,14 +46,14 @@ void main() {
                   +0.30*sin(t*21.9911486-u_time*2.1+layer)
                   +0.15*sin(t*40.8407045+u_time*3.3);
         float base=(0.19+layer*0.211)*(1.0+u_off[i]*0.42);
-        float d=radius-base-base*(0.05+u_amp[i]*0.20)*wave;
+        float d=radius-base-base*(0.05+u_amp[i]*0.28)*wave;
         float line=exp(-d*d*2600.0/(1.0+layer*0.5));
         float halo=exp(-22.0*abs(d));
         float weave=sin(d*46.0+sin(t*12.5663706+u_time*0.4+layer)*1.2);
         float filament=exp(-60.0*weave*weave)*exp(-5.5*abs(d));
         float over=0.5+0.5*sin(t*25.1327412+d*30.0-u_time*0.4);
         float hue=u_hue+layer*0.19+t*0.14+d*0.9;
-        float light=line*(0.90+u_pulse*0.30*u_accent)+filament*(0.34+0.30*over)+halo*0.10;
+        float light=line*(0.90+u_pulse*0.42*u_accent)+filament*(0.34+0.30*over)+halo*0.10;
         colour+=weaveColour(hue)*light*centre;
         if(sparkleGain>0.0001 && line>0.002) {
             float sparkle=pow(max(0.0,sin(t*37.6991118+u_time*0.9+layer)),12.0);
@@ -73,7 +75,12 @@ void main() {
     float web=sin(radius*13.0-u_time*0.5+sin(tw*9.4247780+u_time*0.2)*1.4)
              *cos(tw*9.4247780+radius*3.0);
     colour+=weaveColour(u_hue+0.55+radius*0.2)*exp(-80.0*web*web)
-            *(0.16+u_pulse*0.10*u_accent)*smoothstep(0.10,0.50,radius);
+            *(0.16+u_pulse*0.16*u_accent)*smoothstep(0.10,0.50,radius);
+    // The light dot at the centre: its size and brightness follow the sound.
+    float dot_=0.028+0.024*u_core;
+    float core=exp(-radius*radius/(dot_*dot_))*(0.50+1.20*u_core)
+              +exp(-radius/(dot_*1.5))*(0.06+0.22*u_core);
+    colour+=(weaveColour(u_hue+0.5)*0.45+vec3(0.55))*core;
     colour/=1.0+radius*radius*0.3;
     fragColor=vec4(1.0-exp(-colour*2.0),1.0);
 }
@@ -96,14 +103,14 @@ def _nova_rgb(x, y, uniforms):
                 + .30*np.sin(t*21.9911486-time*2.1+layer)
                 + .15*np.sin(t*40.8407045+time*3.3))
         base = (.19+layer*.211)*(1.+uniforms['u_off'][layer]*.42)
-        d = radius-base-base*(.05+uniforms['u_amp'][layer]*.20)*wave
+        d = radius-base-base*(.05+uniforms['u_amp'][layer]*.28)*wave
         line = np.exp(-d*d*2600./(1.+layer*.5))
         halo = np.exp(-22.*np.abs(d))
         weave = np.sin(d*46.+np.sin(t*12.5663706+time*.4+layer)*1.2)
         filament = np.exp(-60.*weave*weave)*np.exp(-5.5*np.abs(d))
         over = .5+.5*np.sin(t*25.1327412+d*30.-time*.4)
         hue = uniforms['u_hue']+layer*.19+t*.14+d*.9
-        light = line*(.90+uniforms['u_pulse']*.30*uniforms['u_accent'])+filament*(.34+.30*over)+halo*.10
+        light = line*(.90+uniforms['u_pulse']*.42*uniforms['u_accent'])+filament*(.34+.30*over)+halo*.10
         add_hue(colour, hue, light*centre)
         if gain > 1e-4:
             sparkle = np.maximum(0., np.sin(t*37.6991118+time*.9+layer))**12*line*gain
@@ -119,7 +126,13 @@ def _nova_rgb(x, y, uniforms):
     tw = np.abs((angle-uniforms['u_star']*.5+wedge*.5) % wedge-wedge*.5)/(wedge*.5)
     web = np.sin(radius*13.-time*.5+np.sin(tw*9.4247780+time*.2)*1.4)*np.cos(tw*9.4247780+radius*3.)
     add_hue(colour, uniforms['u_hue']+.55+radius*.2,
-            np.exp(-80.*web*web)*(.16+uniforms['u_pulse']*.10*uniforms['u_accent'])*smoothstep(.10, .50, radius))
+            np.exp(-80.*web*web)*(.16+uniforms['u_pulse']*.16*uniforms['u_accent'])*smoothstep(.10, .50, radius))
+    level = uniforms['u_core']
+    dot = .028+.024*level
+    core = (np.exp(-radius*radius/(dot*dot))*(.50+1.20*level)
+            + np.exp(-radius/(dot*1.5))*(.06+.22*level))
+    for channel, offset in enumerate((0., .3333, .6667)):
+        colour[..., channel] += core*((.5+.5*math.cos(math.tau*(uniforms['u_hue']+.5+offset)))*.45+.55)
     colour /= (1.+radius*radius*.3)[..., None]
     return tonemap(colour)
 
@@ -143,6 +156,7 @@ class NovaWeave(AnalyticField):
         self._star = 0.
         self._beat_prev = 0.
         self._kick = [0.]*4      # beat rise still travelling outward
+        self._core = 0.          # level of the centre dot
 
     def _advance(self, beat):
         motion, light = self._audio_response(beat)
@@ -151,7 +165,7 @@ class NovaWeave(AnalyticField):
         motion_scale, accent = self._profile_response()
         bass, mid, high = (float(min(v, 1.5)) for v in motion)
         pulse = float(light[0])
-        self._time += dt*(1.+mid*.25)
+        self._time = (self._time + dt*(1.+mid*.25)) % CLOCK_WRAP
         self._hue = (self._hue+dt*.022) % 1.
         # Each ring's waveform height follows its own band.
         bands = np.array([light[0], light[1], light[2], np.mean(light)], dtype=float)
@@ -163,12 +177,15 @@ class NovaWeave(AnalyticField):
             delay = 1.-(1.-.5/(1.+i))**step
             self._kick[i] += (rise-self._kick[i])*delay if i else 0.
             kick = rise if i == 0 else self._kick[i]
-            self._off_velocity[i] += kick*.20-self._off[i]*.16*step
+            self._off_velocity[i] += kick*.27-self._off[i]*.16*step
             self._off_velocity[i] *= .78**step
             self._off[i] = max(-.4, min(.9, self._off[i]+self._off_velocity[i]*step))
-            self._rot[i] = (self._rot[i]+self.SPIN[i]*dt*motion_scale*(1.+mid*.9+bass*.5)) % math.tau
+            self._rot[i] = (self._rot[i]+self.SPIN[i]*dt*motion_scale*(1.+mid*1.1+bass*.7)) % math.tau
         self._star = (self._star+dt*.16*motion_scale*(1.+mid*.6)) % (math.tau*50.)
-        return dict(u_time=self._time, u_hue=self._hue, u_star=self._star,
+        # The centre dot follows the quick light levels, mostly the beat.
+        level = min(1.5, float(light[0])*.65+float(light[1])*.25+float(light[2])*.25)
+        self._core += (level-self._core)*(1.-.55**step)
+        return dict(u_time=self._time, u_hue=self._hue, u_star=self._star, u_core=self._core,
                     u_bass=float(light[0]), u_high=float(light[2]), u_pulse=pulse,
                     u_accent=accent, u_rot=tuple(self._rot), u_off=tuple(self._off),
                     u_amp=tuple(float(v) for v in self._amp))

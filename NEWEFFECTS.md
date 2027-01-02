@@ -9,8 +9,9 @@ and movement.
 This guide draws on the established effect collection, including the stronger
 Hyperbolic bass response. Proposed directions below remain proposals unless
 marked otherwise; the ChromaWeave brief records an implemented mode; Horizon,
-a spectrum landscape, Caustics, Lanterns, Mandala Loom and Prism Tide are
-implemented and described in EFFECTS.md.
+a spectrum landscape, Caustics, Lanterns, Mandala Loom, Prism Tide, Spiral
+Weave, Nova Weave, Hex Loom, Moire Weave, Lotus Bloom and the rebuilt Aurora
+are implemented and described in EFFECTS.md.
 See [EFFECTS.md](EFFECTS.md) for current behaviour and
 [ARCHITECTURE.md](ARCHITECTURE.md) for implementation contracts.
 
@@ -21,11 +22,11 @@ then develop a new relationship between form, colour and music.
 
 | Existing effects | Design lesson | Direction to explore |
 | --- | --- | --- |
-| Yantra, Nova, SpiralWeave | Nested symmetry, mirrored signals and repeated arms make complex images readable. | Let a stable centre organise structures whose phases gradually diverge. |
+| Yantra, NovaWeave, SpiralWeave | Nested symmetry, mirrored signals and repeated arms make complex images readable. | Let a stable centre organise structures whose phases gradually diverge. |
 | Cube, Lissajous, Mobius, Persistence, Tesseract | Rotation, projection and accumulated outlines reveal depth and unusual topology. | Give an unfamiliar object a clear silhouette, then reveal its interior through motion and colour. |
 | Tunnel, Corridor | Repeated frames and perspective establish a convincing journey through space. | Let colours and local events travel through depth while the camera follows a smooth path. |
 | Plasma, Phason, Cymatica | Overlapping fields generate intricate patterns from a small set of coherent rules. | Use interference, nodal boundaries and slowly changing phase relationships to create apparent complexity. |
-| LiquidLight, Ferrofluid, SlimeMold | Flow, surface lighting and persistent trails give colour a material quality. | Make colour behave like dye, iridescent liquid or a growing chemical trace. |
+| Ferrofluid, SlimeMold | Flow, surface lighting and persistent trails give colour a material quality. | Make colour behave like dye, iridescent liquid or a growing chemical trace. |
 | Branches, Synapse, Butterflies | Growth, propagation and interacting agents create events that can be followed over time. | Give luminous organisms or networks a visible life cycle and local musical responses. |
 | FlowField, Magnetar, Fireworks | Many small elements become coherent when they share fields, forces or origins. | Make particles reveal an invisible structure, with controlled bursts that briefly disturb it. |
 | Hyperbolic, TriFlux, Lattice | Repeated cells create a stable reference against which local movement becomes obvious. | Send pressure, light and colour through a surface whose cells respond individually. |
@@ -75,7 +76,7 @@ surfaces or trails, and a small number of brilliant accents. Near-black indigo,
 blue-green or violet can carry atmosphere while preserving space between forms.
 
 Learn from the contrast between Hyperbolic's shaded walls and bright caps,
-Ferrofluid's reflections, Aurora's overlapping ribbons and Chromatic's separated
+Ferrofluid's reflections, Aurora's overlapping curtains and Chromatic's separated
 RGB outlines. These effects give colour an edge, thickness or apparent material.
 
 Preserve saturated midtones during loud passages. Increasing every channel,
@@ -111,11 +112,11 @@ are starting points; each effect should choose roles that suit its identity.
 
 | Musical input | Visual role | Existing reference |
 | --- | --- | --- |
-| Bass energy | Weight and pressure: lift, swell, expansion or a stronger flow. | Hyperbolic facets; LiquidLight vortices; Heartbeat rings. |
+| Bass energy | Weight and pressure: lift, swell, expansion or a stronger flow. | Hyperbolic facets; Heartbeat rings. |
 | Beat onset | A local event with a clear start and release. | TriFlux activation; Chromatic droplets; Synapse cascades. |
 | Mids | Continuing development: twist, travel, branching or colour-boundary motion. | Hyperbolic's travelling waves and rotation. |
 | Treble | Fine light and texture: edge shimmer, reflections, sparks or small ripples. | Ferrofluid reflections; Corridor sparks; Hyperbolic edges. |
-| Waveform / FFT detail | Shape or spatial distribution that follows the sound. | Nova's waveform symmetry; Spectrum and Waterfall. |
+| Waveform / FFT detail | Shape or spatial distribution that follows the sound. | Spectrum and Waterfall. |
 
 Combine a slower response for large-scale motion with a faster response for light
 and selected local deformation. The existing Effect._audio_response helper
@@ -142,7 +143,7 @@ These are proposals, not existing or scheduled effects.
   bass opens successive rings, mids move interference bands across them and
   treble adds cyan or gold edge reflections.
 - **Opal Reef:** build on Branches' growth, SlimeMold's connected traces and
-  LiquidLight's circulation. Branching coral-like forms carry violet-to-turquoise
+  a slow circulating flow. Branching coral-like forms carry violet-to-turquoise
   currents; beats release bounded luminous spores that briefly colour nearby flow.
 - **Spectral Cathedral:** develop Tunnel's depth and Lattice's structural rhythm
   into a journey through stained-glass arches. Frequency regions illuminate
@@ -153,7 +154,7 @@ These are proposals, not existing or scheduled effects.
   travelling bands; bass lifts selected folds and releases coloured light beneath
   them while the underlying structure remains recognisable.
 - **Neural Aurora:** connect Synapse's travelling signals with Aurora's broad
-  ribbons. Visible pulses move between branching curtains; each arrival briefly
+  curtains. Visible pulses move between branching curtains; each arrival briefly
   changes local thickness and colour before the curtain returns to its slow flow.
 
 Two further directions, now implemented as Mandala Loom and Prism Tide (see

@@ -14,6 +14,7 @@ import math
 
 import numpy as np
 
+from .utils import CLOCK_WRAP
 from .field_engine import AnalyticField, add_hue, tonemap
 
 
@@ -115,7 +116,7 @@ class MoireWeave(AnalyticField):
         dt = step/60.
         motion_scale, accent = self._profile_response()
         bass, mid = float(min(motion[0], 1.5)), float(min(motion[1], 1.5))
-        self._time += dt
+        self._time = (self._time + dt) % CLOCK_WRAP
         # Both ring families and the wide swell repeat every two turns.
         self._travel = (self._travel+dt*(1.3+mid*1.6)*motion_scale) % (math.tau*2.)
         self._orbit = (self._orbit+dt*.11*motion_scale) % math.tau

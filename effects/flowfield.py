@@ -8,6 +8,7 @@ import numpy as np
 import pygame
 import pygame.surfarray as surfarray
 from .base import Effect
+from .utils import CLOCK_WRAP
 
 _FS = 0.0022
 _LAYERS = 2
@@ -127,10 +128,13 @@ class FlowField(Effect):
         high = self.frame.treble
         
         self._hue = (self._hue + 0.0013 + bass * 0.002 + high * 0.001) % 1.0
-        self._t += 0.007 + mid * 0.010 + high * 0.005
+        # The field reads this clock as 32-bit phases; every rate is a whole
+        # hundredth, so it wraps seamlessly and stays precise for any uptime
+        # (beats advance it by up to one unit per frame).
+        self._t = (self._t + 0.007 + mid * 0.010 + high * 0.005) % CLOCK_WRAP
 
         if beat > 0.55:
-            self._t += 0.5 + beat * 0.4
+            self._t = (self._t + 0.5 + beat * 0.4) % CLOCK_WRAP
             self._boost = 2.0 + beat * 2.0
 
         self._boost = max(0.0, self._boost - 0.12)

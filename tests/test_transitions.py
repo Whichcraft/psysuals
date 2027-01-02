@@ -48,7 +48,9 @@ class TransitionTests(unittest.TestCase):
         app._advance_preset_morph()
         self.assertEqual(app.effect_gain, 1.)
         app._advance_preset_morph()
-        app._switch_mode.assert_called_once_with(2)
+        # A preset saved without a mode name holds a 3.22 index: 2 was TriFlux.
+        from effects import MODE_NAMES
+        app._switch_mode.assert_called_once_with(MODE_NAMES.index('TriFlux'))
         app.tick = 240
         app._advance_preset_morph()
         self.assertIsNone(app._preset_morph)

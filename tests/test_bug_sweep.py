@@ -206,7 +206,7 @@ class BugSweepTests(unittest.TestCase):
         # 3.22 registry: Spectrum and Waterfall were indices 31 and 32.
         self.assertEqual(MODES[resolve_mode(31, None)][0], "Spectrum")
         self.assertEqual(MODES[resolve_mode(32, None)][0], "Waterfall")
-        self.assertEqual(resolve_mode(3, None), 3)
+        self.assertEqual(MODES[resolve_mode(3, None)][0], "Lissajous")
         self.assertEqual(resolve_mode(0, "Waterfall"), MODE_NAMES.index("Waterfall"))
         self.assertEqual(resolve_mode(7, "NoSuchEffect"), 7)
         # Mycelium was removed after 3.23; its saved selections fall back to 0.
@@ -217,6 +217,15 @@ class BugSweepTests(unittest.TestCase):
         self.assertEqual(MODES[resolve_mode(7, "Spiral")][0], "SpiralWeave")
         self.assertEqual(MODES[resolve_mode(7, None)][0], "SpiralWeave")
         self.assertEqual(MODES[resolve_mode(8, None)][0], "Bubbles")
+        # Nova was replaced by Nova Weave, by name and by old index.
+        self.assertEqual(MODES[resolve_mode(6, "Nova")][0], "NovaWeave")
+        self.assertEqual(MODES[resolve_mode(6, None)][0], "NovaWeave")
+        # Branches Weave was removed; its saved selections go back to Branches.
+        self.assertEqual(MODES[resolve_mode(12, "BranchesWeave")][0], "Branches")
+        # LiquidLight was removed: saved selections fall back to mode 0.
+        self.assertEqual(resolve_mode(26, "LiquidLight"), 0)
+        # Butterflies 2 became Butterflies.
+        self.assertEqual(MODES[resolve_mode(14, "Butterflies2")][0], "Butterflies")
 
     def test_triflux_large_triangles_turn_faster_with_the_music(self):
         from effects.triflux import Attractor
@@ -270,12 +279,12 @@ class BugSweepTests(unittest.TestCase):
         effect = host.create(Butterflies)
         for tick in range(30):
             effect.draw(pygame.Surface((1280, 720)), self.waveform, np.zeros(512, np.float32), .3, tick)
-        before = [b.scale for b in effect._butterflies]
+        before = [b.size for b in effect._butterflies]
         for round_trip in range(3):
             for size in ((800, 600), (1280, 720)):
                 host.width, host.height = size
                 effect.draw(pygame.Surface(size), self.waveform, np.zeros(512, np.float32), .3, 100 + round_trip)
-        after = [b.scale for b in effect._butterflies[:len(before)]]
+        after = [b.size for b in effect._butterflies[:len(before)]]
         np.testing.assert_allclose(after, before, rtol=1e-6)
 
     def test_chromaweave_phase_stays_smooth_after_long_uptime(self):

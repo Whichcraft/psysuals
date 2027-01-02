@@ -3,6 +3,7 @@ import math
 
 import numpy as np
 
+from .utils import CLOCK_WRAP
 from .field_engine import AnalyticField
 
 
@@ -121,9 +122,9 @@ class ChromaWeave(AnalyticField):
         dt = self._frame_step()/60.
         motion_scale, accent = self._profile_response()
         advance = dt*(1.+float(motion[1])*.18)
-        self._time += advance
+        self._time = (self._time + advance) % CLOCK_WRAP
         self._weave = (self._weave + advance*(.75+float(motion[1])*.12)) % math.tau
-        self._turn += dt*.09*motion_scale
+        self._turn = (self._turn + dt*.09*motion_scale) % math.tau
         self._hue = (self._hue+dt*.018) % 1.
         return dict(u_time=self._time, u_weave=self._weave, u_hue=self._hue, u_turn=self._turn,
                     u_bass=float(motion[0]), u_mid=float(motion[1]),

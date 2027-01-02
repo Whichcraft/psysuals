@@ -25,7 +25,7 @@ Controls:
 
 from __future__ import annotations
 
-__version__ = "3.29.0"
+__version__ = "3.30.0"
 
 import atexit
 import os
@@ -59,7 +59,6 @@ _CROSSFADE_FRAMES = 45
 _BG_MODES = 9
 _PRESET_MORPH_BEATS = 8
 RECIPES = (
-    {"name": "Hyperbolic Liquid Cathedral", "foreground": "Hyperbolic", "background": "LiquidLight", "bg_alpha": 112},
     {"name": "Tesseract Persistence", "foreground": "Tesseract", "background": "Persistence", "bg_alpha": 96},
     {"name": "Cymatic Ferrofluid", "foreground": "Cymatica", "background": "Ferrofluid", "bg_alpha": 104},
     {"name": "Aurora Fireworks", "foreground": "Fireworks", "background": "Aurora", "bg_alpha": 118},

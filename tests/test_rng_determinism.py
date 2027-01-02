@@ -5,6 +5,8 @@ import numpy as np
 import pygame
 
 from effects.cube import Cube
+from effects.cube2 import Cube2
+from effects.lissajous2 import Lissajous2
 from effects.flowfield import FlowField
 from effects.magnetar import Magnetar
 from effects.slimemold import SlimeMold
@@ -67,8 +69,11 @@ class RngDeterminismTests(unittest.TestCase):
     def test_seeded_effects_start_with_matching_state(self):
         for cls, attrs in (
             (Cube, ("rx", "orb_angle")),
+            (Cube2, ("hue", "rx")),
+            (Butterflies, ("_hue",)),
+            (Lissajous2, ("hue", "rx")),
             (FlowField, ("_px", "_py")),
-            (Magnetar, ("_px", "_py")),
+            (Magnetar, ("_px", "_py", "_tint", "_free", "_hue")),
             (SlimeMold, ("_px", "_py", "_ang")),
             (GlowSquares, ()),
         ):

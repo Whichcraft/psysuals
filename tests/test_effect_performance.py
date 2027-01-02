@@ -13,7 +13,6 @@ from effects.branches import Branches
 from effects.flowfield import FlowField
 from effects.utils import hsl
 from effects.lattice import Lattice
-from effects.liquidlight import LiquidLight
 from effects.slimemold import SlimeMold
 from effects.waterfall import _row_colours
 
@@ -139,22 +138,3 @@ class EffectPerformanceContracts(unittest.TestCase):
                 self.assertTrue((result[:, 2] >= 1/3.2).all())
                 if min(vertices[:, 2]) >= 1/3.2:
                     np.testing.assert_array_equal(result, vertices)
-
-    def test_liquid_gathers_match_advection_and_keep_published_fields_independent(self):
-        effect = LiquidLight(options=EffectOptions(96, 72))
-        rng = np.random.default_rng(123)
-        effect._vx[:] = rng.uniform(-.5, .5, effect._vx.shape).astype(np.float32)
-        effect._vy[:] = rng.uniform(-.5, .5, effect._vy.shape).astype(np.float32)
-        effect._dye[:] = rng.uniform(0, 1, effect._dye.shape).astype(np.float32)
-        x = np.clip((effect._x-effect._vx*.85).astype(np.int32), 0, effect._W-1)
-        y = np.clip((effect._y-effect._vy*.85).astype(np.int32), 0, effect._H-1)
-        expected = (effect._vx[y, x]*.985, effect._vy[y, x]*.985, effect._dye[y, x]*effect.DYE_DECAY)
-        effect._advect()
-        for actual, reference in zip((effect._vx, effect._vy, effect._dye), expected):
-            np.testing.assert_array_equal(actual, reference)
-        vx, vy = effect.get_motion_field()
-        np.testing.assert_array_equal(vx, effect._vx)
-        np.testing.assert_array_equal(vy, effect._vy)
-        self.assertFalse(np.shares_memory(vx, effect._vx))
-        self.assertFalse(np.shares_memory(vy, effect._vy))
-        effect.release()

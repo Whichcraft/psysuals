@@ -10,7 +10,6 @@ from effects.plasma_gl import PlasmaGL
 from effects.slimemold import SlimeMold
 from effects.synapse import Synapse
 from effects.hyperbolic import Hyperbolic
-from effects.liquidlight import LiquidLight
 from effects.cymatica import Cymatica
 from effects.phason import Phason
 from effects.tesseract import Tesseract
@@ -320,22 +319,8 @@ class EffectRenderRegressionTests(unittest.TestCase):
             self.assertEqual(effect._size, size)
             self.assertNotEqual(target.get_bounding_rect().width, 0)
 
-    def test_liquid_light_reuses_bounded_fluids(self):
-        effect = self.host.create(LiquidLight)
-        dye = effect._dye
-        velocity = effect._vx
-        for tick, beat in enumerate((0.0, 3.0, 6.0) * 20):
-            effect.draw(self.surface, self.waveform, self.fft, beat, tick)
-            self.assertTrue(np.isfinite(effect._dye).all())
-            self.assertTrue(np.isfinite(effect._vx).all())
-            self.assertLessEqual(float(effect._dye.max()), effect.MAX_DENSITY)
-            self.assertLessEqual(float(np.abs(effect._vx).max()), effect.MAX_VELOCITY)
-        self.assertIs(effect._dye, dye)
-        self.assertIs(effect._vx, velocity)
-        self.assertNotEqual(self.surface.get_bounding_rect().width, 0)
-
     def test_motion_field_consumers_stay_finite_and_bounded(self):
-        producer = self.host.create(LiquidLight)
+        producer = self.host.create(Ferrofluid)
         fireworks = self.host.create(Fireworks)
         for tick, beat in enumerate((0.0, 3.0, 6.0) * 6):
             producer.draw(self.surface, self.waveform, self.fft, beat, tick)

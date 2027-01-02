@@ -74,6 +74,11 @@ class FullscreenField:
         fbo = self._fbos.get(key)
         current = getattr(renderer, "is_offscreen_current", lambda *_: True)
         if fbo is None or not current(fbo, width, height):
+            # The renderer owns the framebuffers and keeps at most eight; drop
+            # stale handles here too, so a drifting quality scale (one size
+            # per step) cannot grow this table without bound.
+            if len(self._fbos) >= 8:
+                self._fbos.clear()
             self._fbos[key] = renderer.offscreen(width, height)
             fbo = self._fbos[key]
         return fbo

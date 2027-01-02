@@ -6,7 +6,6 @@ import pygame
 from tests.render_host import RenderHost
 from effects.aurora import Aurora
 from effects.chromatic import Chromatic
-from effects.liquidlight import LiquidLight
 
 
 class AuroraChromaticLiquidTuningTests(unittest.TestCase):
@@ -29,24 +28,39 @@ class AuroraChromaticLiquidTuningTests(unittest.TestCase):
         self.surface = pygame.Surface((320, 240))
         self.waveform = np.zeros(1024)
 
-    def test_aurora_thickness_stays_within_30_percent_and_changes_slowly(self):
-        effect = self.host.create(Aurora)
-        rng = np.random.default_rng(3)
-        nominal = 240 * Aurora.BAND_THICKNESS
+    def test_aurora_curtains_follow_the_music_without_jitter(self):
+        quiet = self.host.create(Aurora)
+        loud = self.host.create(Aurora)
         history = []
-        for tick in range(900):
-            fft = np.zeros(512)
-            fft[6:30] = rng.random() * 2.0     # deliberately jittery mids
+        for tick in range(300):
+            q = quiet._advance(0.)
+            u = loud._advance(1.2 if tick % 30 < 2 else .3)
+            history.append((u['u_billow'],) + u['u_amp'])
+        # Bass billows the folds, every curtain follows its band, and a beat
+        # sends a surge across the sky.
+        self.assertGreater(u['u_billow'], q['u_billow'] + .15)
+        # (mids and treble are the same for both here: curtains 1 and 2 match.)
+        self.assertGreater(u['u_amp'][0], q['u_amp'][0] + .1)
+        self.assertGreater(u['u_amp'][3], q['u_amp'][3] + .03)
+        self.assertGreater(q['u_amp'][2], q['u_amp'][0] + .3)
+        self.assertGreater(max(loud._ring.amp, u['u_ring_amp']), .05)
+        self.assertEqual(q['u_ring_amp'], 0.)
+        # The geometry is smoothed: no jump from one frame to the next.
+        self.assertLess(np.abs(np.diff(np.array(history), axis=0)).max(), .12)
+        # The hems stay green to teal; only beats push the hue a little.
+        self.assertLess(abs(q['u_hue'] - Aurora.HUE_CENTRE), Aurora.HUE_SWING + 1e-9)
+        self.assertLess(abs(u['u_hue'] - Aurora.HUE_CENTRE), Aurora.HUE_SWING + .12 + 1e-9)
+
+    def test_aurora_is_bright_above_the_hems_and_dark_below(self):
+        effect = self.host.create(Aurora)
+        for tick in range(60):
             self.surface.fill((0, 0, 0))
-            effect.draw(self.surface, self.waveform, fft,
+            effect.draw(self.surface, self.waveform, np.zeros(512),
                         1.0 if tick % 30 == 0 else .2, tick)
-            history.append(np.array(effect._thickness) / nominal)
-        history = np.array(history)
-        self.assertGreaterEqual(history.min(), 0.7 - 1e-6)
-        self.assertLessEqual(history.max(), 1.3 + 1e-6)
-        # Visible breathing, but never more than 1 % of nominal per frame.
-        self.assertGreater(np.ptp(history), 0.2)
-        self.assertLess(np.abs(np.diff(history, axis=0)).max(), 0.01)
+        pixels = pygame.surfarray.array3d(self.surface).astype(np.float32).sum(axis=2)
+        upper, floor = pixels[:, 40:130].mean(), pixels[:, 228:].mean()
+        self.assertGreater(upper, 60.)
+        self.assertLess(floor, upper * .25)
 
     def test_chromatic_rings_coexist_under_regular_beat(self):
         effect = self.host.create(Chromatic)
@@ -62,20 +76,6 @@ class AuroraChromaticLiquidTuningTests(unittest.TestCase):
                     if ring[5] * max(0.0, 1.0 - (ring[2] / ring[3]) ** 3) >= 0.04))
         self.assertGreaterEqual(np.mean(visible), 2.0)
         self.assertGreaterEqual(min(visible), 1)
-
-    def test_liquidlight_stays_dim(self):
-        effect = self.host.create(LiquidLight)
-        fft = np.zeros(512)
-        means = []
-        for tick in range(300):
-            self.surface.fill((0, 0, 0))
-            effect.draw(self.surface, self.waveform, fft,
-                        1.0 if tick % 30 == 0 else .2, tick)
-            if tick >= 60:
-                pixels = pygame.surfarray.array3d(self.surface).astype(np.float32)
-                means.append((pixels @ np.array([.2126, .7152, .0722])).mean())
-        self.assertLess(np.mean(means), 9.0)
-        self.assertGreater(np.mean(means), 1.0)
 
 
 if __name__ == '__main__':

@@ -1,4 +1,10 @@
-"""Ferrofluid — smooth magnetic droplets with metallic surface lighting."""
+"""Ferrofluid — smooth magnetic droplets with metallic surface lighting.
+
+The spikes grow on a triangular lattice that is deliberately disturbed, so
+they do not line up in straight rows: the lattice is bent by a fixed smooth
+warp (``_WARP``) and every spike is also moved inside its cell by its own
+random offset (``_JITTER``).
+"""
 import math
 
 import numpy as np
@@ -7,6 +13,7 @@ import pygame.surfarray as surfarray
 
 from .base import Effect
 from .gl_field import FullscreenField
+from .utils import CLOCK_WRAP
 
 
 _FRAGMENT_SHADER = """
@@ -15,6 +22,7 @@ out vec4 fragColor;
 uniform vec2 u_resolution, u_p0, u_p1, u_p2, u_p3, u_p4;
 uniform float u_time, u_hue, u_bass, u_high, u_bounce, u_spike_time, u_sway, u_energy;
 float hash(vec2 c) { return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
+const float WARP=%WARP%, JITTER=%JITTER%;
 void main() {
     vec2 p = (gl_FragCoord.xy/u_resolution-0.5)*2.0;
     p.y = -p.y;
@@ -34,19 +42,27 @@ void main() {
     vec2 envelopeGradient=1.4*exp(-height*1.4)*gradient;
     float ca=cos(u_time*0.12), sa=sin(u_time*0.12);
     vec2 q=mat2(ca,sa,-sa,ca)*p;
+    // Bend the lattice so the spikes do not stand in straight rows.
+    float s1=q.y*7.3+1.3, s2=q.x*4.1+q.y*2.9+4.0, s3=q.x*6.7+2.1, s4=q.y*3.7-q.x*3.3+0.5;
+    float wxx=WARP*2.87*cos(s2), wxy=WARP*(7.3*cos(s1)+2.03*cos(s2));
+    float wyx=WARP*(6.7*cos(s3)-2.31*cos(s4)), wyy=WARP*2.59*cos(s4);
+    q+=WARP*vec2(sin(s1)+0.7*sin(s2), sin(s3)+0.7*sin(s4));
     float k=20.0;
     float a=k*q.x, b=k*(0.5*q.x+0.8660254*q.y);
     // Every spike has its own speed, phase, height and sway.
     vec2 cell=floor(vec2(a,b)/6.2831853+0.5);
     float h1=hash(cell), h2=hash(cell+vec2(17.0,3.0)), h3=hash(cell+vec2(5.0,41.0));
-    float phase=u_spike_time*(0.55+h1*0.9)+h2*6.2831853;
-    a-=sin(phase*0.7+h3*6.2831853)*u_sway;
-    b-=cos(phase*0.9+h1*6.2831853)*u_sway;
+    // Sixteen speed steps, so the spike clock can wrap without a jump.
+    float phase=u_spike_time*(0.55+floor(h1*16.0)*0.05625)+h2*6.2831853;
+    // A fixed random place inside the cell, plus the moving sway.
+    a-=sin(phase*0.7+h3*6.2831853)*u_sway+(hash(cell+vec2(29.0,11.0))-0.5)*JITTER;
+    b-=cos(phase*0.9+h1*6.2831853)*u_sway+(hash(cell+vec2(3.0,57.0))-0.5)*JITTER;
     float c=a-b;
     float own=0.35+0.65*(0.5+0.5*sin(phase));
     float lattice=(cos(a)+cos(b)+cos(c))/3.0;
     vec2 dg=vec2(-k*(sin(a)+0.5*sin(b)+0.5*sin(c))/3.0,
                  -k*0.8660254*(sin(b)-sin(c))/3.0);
+    dg=vec2(dg.x*(1.0+wxx)+dg.y*wyx, dg.x*wxy+dg.y*(1.0+wyy));
     dg=mat2(ca,-sa,sa,ca)*dg;
     float peak=exp((lattice-1.0)*8.0);
     float amplitude=(0.12+u_energy*0.10)*own+u_bounce*0.09*(0.4+0.6*h3);
@@ -65,6 +81,17 @@ void main() {
     fragColor=vec4(clamp(color,0.0,1.0),1.0);
 }
 """
+# Strength of the smooth lattice warp (field units) and of the per-spike
+# offset (radians of the lattice phase; a cell is 2*pi wide).
+_WARP = 0.045
+_JITTER = 2.0
+# A spike's speed is (88 + 9*step)/160 with sixteen steps, and its phase also
+# enters at 0.7 and 0.9 times that, so every term repeats after 1600 turns of
+# the spike clock. Wrapping there keeps the clock small enough for a 32-bit
+# float on the GPU; unwrapped, the spikes begin to stutter after some hours.
+_SPIKE_WRAP = math.tau * 1600.0
+_FRAGMENT_SHADER = (_FRAGMENT_SHADER.replace("%WARP%", repr(_WARP))
+                    .replace("%JITTER%", repr(_JITTER)))
 
 
 def _hash(x, y):
@@ -195,6 +222,12 @@ class Ferrofluid(Effect):
         ey = 1.4 * exp_pool * dy_field
         ca, sa = math.cos(self._time * .12), math.sin(self._time * .12)
         x, y = ca * grid_x - sa * grid_y, sa * grid_x + ca * grid_y
+        # Same lattice warp and per-spike offset as the shader.
+        s1, s2, s3, s4 = y*7.3 + 1.3, x*4.1 + y*2.9 + 4., x*6.7 + 2.1, y*3.7 - x*3.3 + .5
+        wxx, wxy = _WARP*2.87*np.cos(s2), _WARP*(7.3*np.cos(s1) + 2.03*np.cos(s2))
+        wyx, wyy = _WARP*(6.7*np.cos(s3) - 2.31*np.cos(s4)), _WARP*2.59*np.cos(s4)
+        x = x + _WARP*(np.sin(s1) + .7*np.sin(s2))
+        y = y + _WARP*(np.sin(s3) + .7*np.sin(s4))
         k = 20.0
         a, b = k*x, k*(.5*x + .8660254*y)
         # Same per-spike variation as the shader.
@@ -203,14 +236,15 @@ class Ferrofluid(Effect):
         h1 = _hash(cell_a, cell_b)
         h2 = _hash(cell_a + 17., cell_b + 3.)
         h3 = _hash(cell_a + 5., cell_b + 41.)
-        phase = self._spike_time*(.55 + h1*.9) + h2*math.tau
-        a = a - np.sin(phase*.7 + h3*math.tau)*self._sway
-        b = b - np.cos(phase*.9 + h1*math.tau)*self._sway
+        phase = self._spike_time*(.55 + np.floor(h1*16.)*.05625) + h2*math.tau
+        a = a - np.sin(phase*.7 + h3*math.tau)*self._sway - (_hash(cell_a + 29., cell_b + 11.) - .5)*_JITTER
+        b = b - np.cos(phase*.9 + h1*math.tau)*self._sway - (_hash(cell_a + 3., cell_b + 57.) - .5)*_JITTER
         c = a - b
         own = .35 + .65*(.5 + .5*np.sin(phase))
         lattice = (np.cos(a) + np.cos(b) + np.cos(c)) / 3
         gx = -k * (np.sin(a) + .5*np.sin(b) + .5*np.sin(c)) / 3
         gy = -k * .8660254 * (np.sin(b) - np.sin(c)) / 3
+        gx, gy = gx*(1 + wxx) + gy*wyx, gx*wxy + gy*(1 + wyy)
         gx, gy = ca*gx + sa*gy, -sa*gx + ca*gy
         peak = np.exp((lattice - 1) * 8)
         amplitude = (.12 + self._energy*.10)*own + self._bounce*.09*(.4 + .6*h3)
@@ -224,13 +258,13 @@ class Ferrofluid(Effect):
         self._audio, light = self._audio_response(beat)
         bass, mid, high = self._audio
         step = self._frame_step()
-        self._time += (0.008 + mid * 0.002) * step * self._profile_response()[0]
+        self._time = (self._time + (0.008 + mid * 0.002) * step * self._profile_response()[0]) % CLOCK_WRAP
         self._hue = (self._hue + (0.001 + high * 0.0008) * step) % 1.0
         # Spikes move all the time at a pace set by the music: no threshold,
         # quiet passages keep a slow drift and louder ones speed it up.
         energy = min(1.5, float(light[0])*.6 + mid*.5 + float(light[2])*.3)
         self._energy += (energy - self._energy)*(1 - .97**step)
-        self._spike_time += (.7 + self._energy*1.6)/60*step
+        self._spike_time = (self._spike_time + (.7 + self._energy*1.6)/60*step) % _SPIKE_WRAP
         sway = .15 + min(.2, mid*.25)
         self._sway += (sway - self._sway)*(1 - .95**step)
         # Springy peaks: every rise of the beat kicks them in proportion to its

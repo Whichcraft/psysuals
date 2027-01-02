@@ -2,10 +2,65 @@
 
 **Welcome to the super-duper greatest music visualizer ever made.** psysuals delivers uncompromising visual intensity and rock-solid performance. Whether you're blasting psytrance in a dark room or driving a multi-monitor stage setup, it is built to melt your mind with precision and style.
 
-![Version](https://img.shields.io/badge/version-3.29.0-orange)
+![Version](https://img.shields.io/badge/version-3.30.0-orange)
  ![Python](https://img.shields.io/badge/python-3.10%2B-blue) ![License](https://img.shields.io/badge/license-MIT-green)
 
 ---
+
+## Version 3.30.0: Cube2, Lissajous2, reworked Butterflies and Aurora, effect bug hunt
+
+**Nova Weave** takes the place of the original **Nova**, which is removed;
+saved selections of Nova move to it. It reacts more strongly to the music and
+has a small dot of light at the centre that grows and brightens with the
+sound.
+
+Two effects have a second version next to the original, to compare and pick
+one. **Cube2** (key `3`, `--mode 2`) is Cube rebuilt for smooth motion: one
+rigid cube with a smaller cube fixed inside it, an eased tumble without
+kicks, weak perspective so it keeps its shape, anti-aliased lines, trailing
+lines on both cubes and no satellites; strong beats may reverse its tumble.
+**Lissajous2** (key `6`, `--mode 5`) is the same Lissajous figure with
+better lines: no wide glow strokes, and near lines pass cleanly over far
+ones. It is a little larger and never leaves the screen.
+
+**Butterflies** is reworked, and the new version replaces the original:
+rounded wings with a flap seen from above, smooth wandering flight that
+turns back before the screen edge, pair dances guided around a drifting
+centre, and butterflies that unfold and fold away instead of popping in.
+
+**Branches Weave** is removed again; saved selections of it go back to
+**Branches**. **LiquidLight** is removed completely, together with the
+Hyperbolic + LiquidLight pairing on `Shift+R`; saved selections of it fall
+back to the first effect. Three pairings remain: Tesseract + Persistence,
+Cymatica + Ferrofluid and Fireworks + Aurora.
+
+**Aurora** is rebuilt on the field engine: four curtains of northern light
+with folded hems, rising rays, and a surge of light on every beat.
+**Magnetar** follows the music more closely: the source also changes size
+with the level, the sink's pull rises and falls with the sound, there are
+about a third more particles, some of them escape the sink and cross the
+frame, and the particles use the whole colour wheel. The large **TriFlux**
+triangles turn independently at different speeds, and strong beats reverse
+some of them. **Ferrofluid's** spikes no longer stand in straight rows, and
+**Lotus Bloom** always stays inside the screen with a small margin.
+
+The number keys now select Yantra, Cube, Cube2, TriFlux, Lissajous,
+Lissajous2, Tunnel, Corridor and Nova Weave; Spiral Weave is reached with
+`←` / `→` (`--mode 9`). Most `--mode` numbers shift by one or two. There are
+41 effects; Spectrum and Waterfall are now at `--mode 39` and `40`. See
+[EFFECTS.md](EFFECTS.md) for the full list. Saved settings and presets store
+effect names and are not affected.
+
+A bug hunt through all effects fixed a number of faults, most of them only
+visible after a long time or on unusual screens. **Mandala Loom** no longer
+turns restless after some minutes of playing, and **Lanterns** keep swaying
+smoothly. The shader effects, **Flow Field** and **Ferrofluid's** spikes no
+longer start to stutter after hours or days of uptime. **Lanterns** render
+several times faster. **Persistence** shows its long trails and no longer
+erases a background layer. **Fireworks** no longer crashes occasionally when
+paired with Ferrofluid. **TriFlux** is fast on portrait screens, **Spectrum's**
+waveform fits every screen size, and without a GPU **Phason** now looks the
+same as with one. The full list is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Version 3.29.0: Branches Weave, Spiral Weave replaces Spiral, calmer Cube
 
@@ -263,13 +318,16 @@ pixels), so choose a profile explicitly for a 4K laptop or 1080p TV.
 
 Laptop keeps camera motion gentle and uses a 22×14 Lattice grid. TV uses a 14×9
 grid and stronger light accents. Both retain slow geometry transitions. Cube is
-the exception: it bumps on every beat in both profiles. Twenty-seven effects
-(Cube, TriFlux, Lissajous, Tunnel, Corridor, Plasma, Lattice, Mobius,
-Chromatic, Persistence, Synapse, Hyperbolic, Cymatica, Phason, Ferrofluid,
-ChromaWeave, Horizon, Caustics, Lanterns, MandalaLoom, PrismTide, SpiralWeave,
-NovaWeave, HexLoom, MoireWeave, LotusBloom and BranchesWeave)
-use elapsed time for motion rather than render-frame counts. External hosts supply FrameContext.dt in seconds per frame; its default is
-1/60 and consumed motion steps remain capped at 0.1 seconds.
+the exception: it bumps on every beat in both profiles (Cube2 never kicks).
+Thirty effects
+(Cube, Cube2, TriFlux, Lissajous, Lissajous2, Tunnel, Corridor, Plasma,
+Butterflies, Aurora, Lattice, Mobius, Chromatic, Persistence, Synapse,
+Hyperbolic, Cymatica, Phason, Ferrofluid, ChromaWeave, Horizon, Caustics,
+Lanterns, MandalaLoom, PrismTide, SpiralWeave, NovaWeave, HexLoom, MoireWeave
+and LotusBloom)
+use elapsed time for motion rather than render-frame counts. External hosts
+supply FrameContext.dt in seconds per frame; its default is 1/60 and consumed
+motion steps remain capped at 0.1 seconds.
 
 GL and CPU effects receive a full display-sized canvas. Reduced-resolution
 simulations scale their completed image once; lowering quality preserves the
@@ -278,10 +336,10 @@ including enlarged foreground triangles. Mode changes clear the CPU/GPU frame
 and presentation buffers immediately; previous pictures are not crossfaded.
 Effects with their own feedback replace the composed frame instead of retaining
 old maximum colours. Fullscreen/quality resizing preserves existing particle,
-network, dye and trail state where supported.
+network, butterfly and trail state where supported.
 
 SlimeMold keeps at least 85% of native width/height on TV-sized outputs even at
-lower quality tiers. Phason, Ferrofluid and LiquidLight reduce internal detail
+lower quality tiers. Phason and Ferrofluid reduce internal detail
 gradually rather than immediately dropping to half size.
 
 ## 🚀 Highlights
@@ -290,7 +348,7 @@ gradually rather than immediately dropping to half size.
 - **🏗️ Modular Object-Oriented Architecture** — Re-written from a monolithic script into a sleek, professional engine. Specialized `AudioEngine`, `DisplayManager`, and `UIManager` classes ensure a clean, maintainable, and high-performance foundation.
 - **🖥️ Ultimate Multi-Monitor "Span Mode"** — Gone are the days of fixed dual-screen limits. The app scales dynamically, spawning child processes for every monitor you own, with synchronized mode switching across the entire span.
 - **🔊 Resilient Audio Pipeline** — Tolerant audio capture with a no-input fallback, silence-aware idle motion, live device switching, and spectral-flux beat detection.
-- **⚖️ Built-in Benchmarking & Regression Checks** — Measure speed with `benchmarks.py`; the smoke test validates registry order and instantiates all 42 registered effects, with focused tests for audio timing, display lifecycle, and effect safety bounds.
+- **⚖️ Built-in Benchmarking & Regression Checks** — Measure speed with `benchmarks.py`; the smoke test validates registry order and instantiates all 41 registered effects, with focused tests for audio timing, display lifecycle, and effect safety bounds.
 
 ---
 
@@ -375,8 +433,8 @@ Initialize Pygame and pass construction options explicitly:
 New hosts can call effect.render(surface, frame) directly. Reuse the same effect
 across frames. Bind supplemental timing/bands/profile with set_frame_context(frame)
 for legacy adapters. GPU frame rendering needs the host's GLRenderer: Plasma
-requires it, while Phason, Ferrofluid and the field-engine effects (ChromaWeave
-and the weave fields) retain a CPU fallback. Framebuffer dimensions
+requires it, while Phason, Ferrofluid and the field-engine effects (ChromaWeave,
+the weave fields and Aurora) retain a CPU fallback. Framebuffer dimensions
 are local to the effect and restored after draw_frame(), including failures.
 
 ---
@@ -399,7 +457,7 @@ Run on low-spec/low-power systems (caps framerate to 30 FPS and scales down simu
 
 The app restores the last saved display index on startup. Use `--display N` to
 override that for a single launch. Use `--mode N` to select the starting effect
-by its zero-based index from the 42-effect registry (`0`–`41`).
+by its zero-based index from the 41-effect registry (`0`–`40`).
 
 ### Controls
 
@@ -407,14 +465,16 @@ by its zero-based index from the 42-effect registry (`0`–`41`).
 |---|---|
 | `←` / `→` or `Space` or click | Cycle to previous / next mode (or adjust pane slider when pane is open) |
 | `↑` / `↓` | Increase / decrease effect intensity by one of ten levels (or adjust FlowField particles by 2,000, or navigate pane sliders when pane is open) |
-| `1` – `9` | Jump to modes 1–9 |
+| `1` – `9` | Jump to modes 1–9 (Yantra, Cube, Cube2, TriFlux, Lissajous, Lissajous2, Tunnel, Corridor, NovaWeave) |
 | `Tab` | Toggle real-time settings pane (intensity level, bg alpha, parameter-transition length, status-overlay on/off; the overlay is off by default) |
 | `P` | Save current state as a preset |
 | `Shift+P` | Morph to the next saved preset over eight beats (or a short time fallback) |
 | `A` | Toggle auto-gain (auto-scales beat to current volume) · in span mode: cycle the shared secondary-display effect backward |
 | `B` | Toggle background layer (renders a second effect at configurable opacity behind the active one) |
 | `Shift+B` | Cycle background effect (modes 1–9) |
-| `Shift+R` | Cycle curated foreground/background recipes |
+| `Shift+R` | Cycle the three curated foreground/background recipes |
+| `Shift+X` | Cycle post-processing: off, chromatic separation, kaleidoscope, feedback rotation, bloom |
+| `V` | Cycle the visual profile: Auto → Laptop → TV |
 | `M` | Tap tempo — tap 2+ times to lock BPM for 8 s |
 | `Shift+M` | Toggle span mode — single monitor: one effect NOFRAME full-screen; multi-monitor: one child process per other display |
 | `D` | Open device picker (↑↓ navigate, Enter confirm, Esc cancel) · in span mode: cycle the shared secondary-display effect forward |
@@ -473,7 +533,8 @@ the unit suite; they do not measure every TV or music input.
 The earlier maintenance pass verified 180 unit tests and all 32 smoke effects, plus
 reversed test order with config/palette restoration. Five effects matched the
 previous rendering pixel-for-pixel on CPU and real AMD EGL framebuffers
-(30 frames each). Butterflies matched 1,200 baseline frames with two resizes;
+(30 frames each). The original Butterflies (since replaced by the rework)
+matched 1,200 baseline frames with two resizes;
 Mycelium matched 100 baseline frames before it was rebuilt as a pulsing hyphal
 network. Its compact visual fixture still passes with the unchanged baseline.
 These are scoped comparisons, not a claim
@@ -499,9 +560,8 @@ without advancing global random state; durations must be finite and positive.
 Effects/renderers are released on benchmark failure. Standalone smoke/regression
 runners use explicit render dimensions and restore SDL driver selection on exit.
 
-`Shift+R` cycles curated pairings such as Hyperbolic + LiquidLight,
-Tesseract + Persistence, Cymatica + Ferrofluid, and
-Fireworks + Aurora. Choosing a recipe explicitly enables its background; the
+`Shift+R` cycles curated pairings: Tesseract + Persistence,
+Cymatica + Ferrofluid, and Fireworks + Aurora. Choosing a recipe explicitly enables its background; the
 individual foreground/background controls remain available afterward.
 
 `Shift+X` cycles optional post-processing: off, chromatic separation,
@@ -550,10 +610,10 @@ psysuals/
 │   ├── field_engine.py       # Shared shader-field engine (GL + parallel CPU fallback)
 │   ├── gl_field.py           # Fullscreen GL field pass with reduced offscreen targets
 │   ├── intensity.py          # Ten intensity levels: per-effect gain ranges
-│   └── *.py                   # 42 registered visual implementations and helpers
+│   └── *.py                   # 41 registered visual implementations and helpers
 ├── ARCHITECTURE.md           # Code structure and extension guide
 ├── EFFECTS.md                # Full parameter reference for all effects
-├── NEWEFFECTS.md             # Design notes for the field-engine effects
+├── NEWEFFECTS.md             # Design guide for new effects, with the field-engine briefs
 ├── tests/                    # Automated settings, audio, graphics, and cleanup tests
 ├── CHANGELOG.md              # Release and unreleased change history
 ├── TODO.md                   # Audit status and outstanding maintenance items
@@ -630,7 +690,8 @@ this work. TODO.md records the exact evidence and remaining integration limits.
 
 ### Slowest-four rendering follow-up
 
-The 1080p GL survey selected SlimeMold, Lattice, Hyperbolic and LiquidLight.
+The 1080p GL survey selected SlimeMold, Lattice, Hyperbolic and LiquidLight
+(LiquidLight has since been removed; its row is kept as a record).
 Paired pre-change/current measurements on AMD Radeon Rembrandt EGL, with fixed
 seed/audio, 32 warmup and 48 timed frames, gave these uncapped render rates:
 
@@ -647,7 +708,7 @@ RGBA frames matched the pre-change source. Resolution, populations and visual
 baseline tolerances were retained. The temporary pre-change reference is not a
 versioned benchmark artifact; this table records a one-off paired experiment.
 
-Run the reproducible current-state survey, including all 42 registered effects:
+Run the reproducible current-state survey, including all 41 registered effects:
 
 ```bash
 PYTHONDONTWRITEBYTECODE=1 .venv/bin/python tests/diagnostics/fps_survey.py --backend egl --json-output /tmp/psysuals-fps.json

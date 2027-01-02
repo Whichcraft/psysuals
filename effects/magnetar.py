@@ -7,9 +7,22 @@ after which they are re-emitted from the source.  Particles that leave the
 frame are re-emitted as well, so the particle count stays fixed.  The
 background stays black: only the two bodies and the particle streams glow.
 
-  Bass   → emission speed and orbit speed (smoothed, moderate)
-  Beat   → both magnetars pulsate: they swell and flare, then settle
-  Treble → slight particle lightness lift, a fine shimmer on the bodies
+A share of the particles is free: they are thrown out in all directions,
+spiral away from the source, ignore the sink and cross the whole frame.
+
+The pull of the sink follows the music.  In quiet passages it is weaker than
+the push of the source, so part of the stream misses it and leaves the frame;
+loud passages make it stronger, and it then catches the whole stream.
+
+Colour: particles carry the hue they were emitted with.  That hue wanders
+around the whole colour wheel and jumps a little on every beat, and it
+shifts further along each particle's way to the sink.
+
+  Bass   → emission speed, orbit speed, and the size of the source, which
+           swells with the smoothed level on top of its beat pulse
+  Beat   → both magnetars pulsate; the source throws out a burst of particles
+  Level  → pull of the sink (beat and mids), share of free particles
+  Treble → wider emission cone, particle lightness, shimmer on the bodies
 """
 import math
 
@@ -37,6 +50,12 @@ class Magnetar(Effect):
     _BODY_R  = 0.16    # body sprite radius, in half-heights of the output
     _PULSE_GROW = 0.55  # extra body size at a full pulse (share of the rest size)
     _PULSE_MAX  = 1.0   # the pulse is clipped here, so bodies stay bounded
+    _SWELL      = 0.22  # extra source size at a full smoothed level
+    _DENSITY    = 13500  # particles on a 960x540 simulation grid
+    _GRAVITY    = (0.55, 1.65)  # pull of the sink in silence and at full level
+    _FREE_SHARE = (0.14, 0.28)  # share of free particles, silence to full level
+    _FREE_SWIRL = 0.55  # angle between a free particle's path and the radius
+    _BURST      = 0.05  # extra share re-emitted by a full beat rise
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -46,6 +65,9 @@ class Magnetar(Effect):
         self._pulse = 0.0        # fast body pulse, follows the beat
         self._pulse_prev = 0.0   # beat level of the previous frame
         self._shimmer = 0.0      # treble flicker on the bodies
+        self._level = 0.0        # smoothed beat and mids: sets the sink's pull
+        self._beat_prev = 0.0
+        self._hue = float(self._rng.random())   # hue new particles start with
         self._trail = pygame.Surface((1, 1))
         self._scaled = pygame.Surface((1, 1))
         self._fade = pygame.Surface((1, 1), pygame.SRCALPHA)
@@ -57,9 +79,11 @@ class Magnetar(Effect):
     def _reset_particles(self):
         W, H, RD = self._render_size()
         area = W * H
-        self._n = max(6000, min(40000, int(10000 * area / (960 * 540))))
+        self._n = max(6000, min(46000, int(self._DENSITY * area / (960 * 540))))
         self._px = self._rng.uniform(0, W, self._n).astype(np.float32)
         self._py = self._rng.uniform(0, H, self._n).astype(np.float32)
+        self._free = self._rng.random(self._n) < self._FREE_SHARE[0]
+        self._tint = self._rng.random(self._n).astype(np.float32)
         self._trail = pygame.Surface((W, H))
         self._trail.fill((0, 0, 0))
         self._fade = pygame.Surface((W, H), pygame.SRCALPHA)
@@ -111,7 +135,13 @@ class Magnetar(Effect):
         pair reads as one pulse travelling from the source to the sink.
         """
         pulse = self._pulse_prev if sink else self._pulse
-        return 1.0 + self._PULSE_GROW * pulse * (0.8 if sink else 1.0) + 0.05 * self._shimmer
+        swell = 0.0 if sink else self._SWELL * self._bass
+        return 1.0 + self._PULSE_GROW * pulse * (0.8 if sink else 1.0) + 0.05 * self._shimmer + swell
+
+    def gravity(self):
+        """Current pull of the sink relative to the push of the source."""
+        low, high = self._GRAVITY
+        return low + (high - low) * self._level
 
     def _draw_contours(self, surf, mx, my, bass, high):
         """Draw the two magnetar bodies onto an otherwise untouched surface."""
@@ -149,70 +179,96 @@ class Magnetar(Effect):
 
         # Smoothed bass so emission speeds up with the music without jitter.
         level = min(1.0, max(0.0, float(beat))) if math.isfinite(beat) else 0.0
-        self._bass += (level - self._bass) * 0.06
+        step = self._frame_step()
+        self._bass += (level - self._bass) * (1.0 - 0.91 ** step)
         bass = self._bass
+        mid = float(self.frame.mid)
+        mid = min(1.0, max(0.0, mid)) if math.isfinite(mid) else 0.0
+        self._level += (min(1.0, level * 0.65 + mid * 0.45) - self._level) * (1.0 - 0.93 ** step)
+        rise = max(0.0, level - self._beat_prev)
+        self._beat_prev = level
         # Body pulse: jumps up with the beat and falls back within a few
         # frames, so the two dots visibly throb with the music.
-        step = self._frame_step()
         self._pulse_prev += (self._pulse - self._pulse_prev) * (1.0 - 0.70 ** step)
         target = min(self._PULSE_MAX, level)
         rate = 0.55 if target > self._pulse else 0.14
         self._pulse += (target - self._pulse) * (1.0 - (1.0 - rate) ** step)
         treble = min(1.0, max(0.0, float(high))) if math.isfinite(high) else 0.0
-        self._shimmer += (treble * (0.5 + 0.5 * math.sin(tick * 0.9)) - self._shimmer) * 0.3
-        self._rot = (self._rot + 0.0035 + bass * 0.004) % math.tau
+        self._shimmer += (treble * (0.5 + 0.5 * math.sin(tick * 0.9)) - self._shimmer) * (1.0 - 0.7 ** step)
+        self._rot = (self._rot + (0.0035 + bass * 0.006) * step) % math.tau
+        self._hue = (self._hue + (0.0009 + 0.0016 * self._level) * step + rise * 0.06) % 1.0
         mx, my = math.cos(self._rot), math.sin(self._rot)
 
         half = min(W, H) * 0.5
         inv = 1.0 / half
         (sx, sy), (kx, ky) = self._poles(W, H, mx, my)
+        gravity = self.gravity()
+        free = self._free
 
-        # Field of a source/sink pair: lines start at the source, end at the sink.
+        # Field of a source/sink pair: lines start at the source and, where
+        # the sink is strong enough to catch them, end at the sink.
         dxs = (self._px - sx) * inv
         dys = (self._py - sy) * inv
         dxk = (self._px - kx) * inv
         dyk = (self._py - ky) * inv
         ds2 = dxs * dxs + dys * dys + self._SOFT
         dk2 = dxk * dxk + dyk * dyk + self._SOFT
-        ex = dxs / ds2 - dxk / dk2
-        ey = dys / ds2 - dyk / dk2
+        ex = dxs / ds2 - gravity * dxk / dk2
+        ey = dys / ds2 - gravity * dyk / dk2
+        # Free particles ignore the sink and spiral away from the source.
+        ca, sa = math.cos(self._FREE_SWIRL), math.sin(self._FREE_SWIRL)
+        ex = np.where(free, dxs * ca - dys * sa, ex)
+        ey = np.where(free, dxs * sa + dys * ca, ey)
         emag = np.sqrt(ex * ex + ey * ey) + 1e-6
         ds = np.sqrt(ds2)
         dk = np.sqrt(dk2)
 
         # Particles leave the source fast, cruise, and speed up into the sink.
-        spd = (half * 0.0045 * (1.0 + 0.6 * bass)
-               * (1.0 + 0.06 / (dk + 0.05)) * (1.0 + 0.03 / (ds + 0.03)))
+        pull = np.where(free, 1.15, 1.0 + 0.06 * gravity / (dk + 0.05))
+        spd = (half * 0.0045 * step * (1.0 + 1.0 * bass + 0.35 * self._pulse)
+               * pull * (1.0 + 0.03 / (ds + 0.03)))
         self._px += (ex / emag * spd).astype(np.float32)
         self._py += (ey / emag * spd).astype(np.float32)
 
-        # Absorbed, escaped and a small random share are re-emitted.
+        # Absorbed, escaped and a small random share are re-emitted; a beat
+        # rise re-emits more at once, which reads as a burst from the source.
         ax = self._px - kx
         ay = self._py - ky
         sink_r = self._SINK_R * half
-        recycle = (ax * ax + ay * ay) < sink_r * sink_r
+        recycle = ((ax * ax + ay * ay) < sink_r * sink_r) & ~free
         recycle |= (self._px < 0) | (self._px >= W) | (self._py < 0) | (self._py >= H)
-        recycle |= self._rng.random(self._n) < self._RESEED
+        recycle |= self._rng.random(self._n) < (self._RESEED + self._BURST * rise) * step
         count = int(recycle.sum())
         if count:
-            # Emit mostly towards the sink so the flow reads as one stream.
+            low, high_share = self._FREE_SHARE
+            loose = self._rng.random(count) < low + (high_share - low) * self._level
+            # Bound particles leave mostly towards the sink so the flow reads
+            # as one stream; treble widens the cone. Free ones leave anywhere.
             spread = self._rng.random(count) + self._rng.random(count) - 1.0
-            ang = self._rot + spread * (math.pi * 0.75)
+            ang = self._rot + spread * (math.pi * (0.70 + 0.25 * treble))
+            ang = np.where(loose, self._rng.random(count) * math.tau, ang)
             rad = self._EMIT_R * half * (1.0 + 0.5 * self._rng.random(count))
             self._px[recycle] = sx + np.cos(ang) * rad
             self._py[recycle] = sy + np.sin(ang) * rad
+            self._free[recycle] = loose
+            # The hue of the moment, in a band; free particles sit opposite.
+            self._tint[recycle] = (self._hue + self._rng.random(count) * 0.30
+                                   + np.where(loose, 0.5, 0.0)) % 1.0
             ds[recycle] = self._EMIT_R
             dk[recycle] = 2.0 * self._SEP
 
         self._trail.blit(self._fade, (0, 0))
 
-        # Warm near the source, cool near the sink; dimmer far from both.
+        # The emission hue shifts along the way to the sink; dimmer far from both.
         prog = ds / (ds + dk)
-        h_arr = (0.07 - prog * 0.47) % 1.0
-        light = (0.08 + 0.42 * np.exp(-np.minimum(ds, dk) * 2.5)
-                 + 0.05 * bass + 0.03 * high
+        h_arr = (self._tint - prog * 0.40) % 1.0
+        # Free particles fade out on their way, so the far sky stays dark.
+        glow = np.where(free, 0.50 * np.exp(-ds * 1.7) - 0.08,
+                        0.42 * np.exp(-np.minimum(ds, dk) * 2.5))
+        light = (0.08 + glow
+                 + (0.10 * bass + 0.05 * treble) * np.where(free, np.exp(-ds * 1.7), 1.0)
                  # The stream leaving the source flares with the body pulse.
-                 + 0.16 * self._pulse * np.exp(-ds * 5.0))
+                 + 0.18 * self._pulse * np.exp(-ds * 5.0))
         rgb = _hsl_batch(h_arr, l=light)
         colors = (rgb[:, 0].astype(np.uint32) << 16
                   | rgb[:, 1].astype(np.uint32) << 8

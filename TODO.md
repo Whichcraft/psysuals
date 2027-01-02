@@ -1222,7 +1222,9 @@ inspected for these effects.
   independently without a threshold, and parallelise ChromaWeave's CPU tiles.
 - [ ] Decide on the shared resolution rule in effects/base.py: _auto_res_div()
   returns 1 from 1800 px height, overriding RES_DIV, so CPU effects such as
-  LiquidLight render at full 3072x1920 (about 370 ms per frame).
+  LiquidLight render at full 3072x1920 (about 370 ms per frame). LiquidLight
+  was removed on 2027-01-02; the rule itself is still undecided for the
+  remaining effects that set RES_DIV.
 - [x] Implement both ChromaWeave-engine proposals (Mandala Loom, Prism Tide)
   on a shared field engine.
 - [x] Horizon travel 15 % faster; Settings-pane switch for the top-left status
@@ -1233,3 +1235,71 @@ inspected for these effects.
 
 Verification: full unit suite and the headless smoke test pass. The desktop
 window was not inspected for these changes.
+
+## Effect rework after 3.29.0 — 2027-01-02 (released in 3.30.0)
+
+The registry order changed here on the user's request; the rule at the top
+of this file applies to maintenance work, not to these requested changes.
+
+- [x] Nova Weave replaces Nova, reacts more strongly and has a sound-reactive
+  dot of light at the centre.
+- [x] Cube2 next to Cube: one rigid cube with a fixed inner cube, no
+  satellites, trailing lines on both cubes, eased tumble that a strong beat
+  may reverse.
+- [x] Lissajous2 next to Lissajous: the same figure with clean lines, about
+  15 % larger, never leaves the screen.
+- [x] Butterflies reworked; the rework replaces the original under the same
+  name.
+- [x] Aurora rebuilt on the field engine.
+- [x] Magnetar: level-dependent source size and sink pull, free particles,
+  more particles, full colour wheel.
+- [x] TriFlux: large triangles turn independently and may reverse on beats.
+- [x] Ferrofluid: spikes no longer stand in straight rows.
+- [x] Lotus Bloom stays inside the screen with a margin.
+- [x] Remove Branches Weave and LiquidLight, and the recipe that used
+  LiquidLight.
+- [x] Bring README.md, EFFECTS.md, ARCHITECTURE.md and NEWEFFECTS.md in line
+  with the code, including limits that had drifted earlier (Bubbles cap,
+  Chromatic drop cap, key table).
+- [ ] Decide which of Cube / Cube2 and Lissajous / Lissajous2 to keep.
+- [ ] Rerun `tests/diagnostics/intensity_survey.py` for Cube2, Lissajous2 and
+  the reworked Butterflies, Aurora, Magnetar and Nova Weave; their intensity
+  ranges are copied or carried over, not measured.
+- [ ] Port these changes to AndroSaver's native effects.
+- [x] The intermittent failure of
+  `test_motion_field_consumers_stay_finite_and_bounded` (IndexError in the
+  hand-off to Fireworks) is explained and fixed: Fireworks never filled the
+  vertical part of its copy of the external field and read uninitialised
+  memory.
+
+### Bug hunt through all effects — 2027-01-02 (released in 3.30.0)
+
+Two passes: reading every effect, and a stress run of every effect (loud,
+silent, empty and short input, odd and tiny frames, stalls, long runs, the
+offscreen adapter), then targeted checks for long uptime, frame-rate
+independence, CPU/GPU parity and erased backgrounds. The fixes are listed
+under Fixed in `CHANGELOG.md`; regression tests are in
+`tests/test_bug_hunt_effects.py`.
+
+Seen and left as it is:
+
+- [ ] Flow Field advances its field clock on every frame while the beat
+  level is above 0.55, not once per beat, so the field is reshuffled for
+  several frames after each beat. Old behaviour (3.1.0); it may be intended.
+- [ ] Hyperbolic declares `TRAIL_ALPHA = 42` but repaints the whole frame,
+  so the fade has no effect and a background layer under it is not visible.
+  Horizon, Caustics and Lanterns do the same and declare 255.
+- [ ] Yantra, Branches, Heartbeat, Bubbles, Flow Field, Slime Mold,
+  Fireworks, Tesseract, Spectrum and Waterfall advance per frame, not per
+  unit of time, so they run faster at a higher frame rate (by design so far).
+- [ ] Bubbles keeps its bubble positions when the frame is resized; it
+  settles by itself within a few seconds.
+- [ ] Waterfall leaves a strip free at the right edge when the width is not
+  a multiple of its column count.
+- [ ] Plasma's CPU fallback is rendered at reduced resolution and differs
+  from the shader by about 6 of 255 on average.
+
+Verification after the bug hunt: full unit suite (353 tests, 7 skipped), the
+headless smoke test for all 41 effects and the GL tests in `.venv` (field
+effects and CPU/GPU parity) pass. Still frames were
+inspected; nothing was checked live with music.

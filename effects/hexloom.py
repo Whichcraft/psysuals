@@ -15,6 +15,7 @@ import math
 
 import numpy as np
 
+from .utils import CLOCK_WRAP
 from .field_engine import AnalyticField, BeatRing, add_hue, smoothstep, tonemap
 
 
@@ -151,9 +152,9 @@ class HexLoom(AnalyticField):
         bass, mid = float(min(motion[0], 1.5)), float(min(motion[1], 1.5))
         pulse = float(light[0])
         advance = dt*(1.+mid*.18)
-        self._time += advance
+        self._time = (self._time + advance) % CLOCK_WRAP
         self._weave = (self._weave+advance*(.75+mid*.30)) % math.tau
-        self._turn += dt*.035*motion_scale
+        self._turn = (self._turn + dt*.035*motion_scale) % math.tau
         self._hue = (self._hue+dt*.018) % 1.
         # Bass makes the cells swell (a lower zoom shows larger cells).
         self._zoom += (1.25-bass*.22-self._zoom)*(1.-.94**step)
